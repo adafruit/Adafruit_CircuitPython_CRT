@@ -19,7 +19,6 @@ import adafruit_crt
 # The DVI framebuffer needs internal SRAM, so it comes before everything else.
 screen = adafruit_crt.CRT(profile=adafruit_crt.PROFILES[0], power=False)
 
-# pylint: disable=wrong-import-position
 from sessions import Show
 
 from adafruit_crt.sound import Sound
@@ -61,7 +60,7 @@ class Demo:
         self.stay_off = False
         self.typing = False
         self.sound.thunk()
-        self.sound.hum(True)
+        self.sound.hum = True
         screen.power_on()
         self.show.start(screen.profile)
 
@@ -69,7 +68,7 @@ class Demo:
         self.index = (self.index + 1) % len(adafruit_crt.PROFILES)
         self.stay_off = False
         if screen.is_on:
-            self.sound.hum(False)
+            self.sound.hum = False
             self.sound.thunk()
             screen.power_off()
 
@@ -81,7 +80,7 @@ class Demo:
     def toggle_power(self):
         if screen.is_on:
             self.stay_off = True
-            self.sound.hum(False)
+            self.sound.hum = False
             self.sound.thunk()
             screen.power_off()
         else:

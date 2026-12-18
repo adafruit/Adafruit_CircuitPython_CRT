@@ -25,12 +25,19 @@ DAC_DB = -20  # dB; the driver's own quiet default
 class Sound:
     """Key clicks, bell, mains hum and relay thunk on the Fruit Jam's DAC.
 
-    :param bool enabled: False makes every method do nothing, without touching the DAC
+    :param bool enabled: False makes every method do nothing, without touching the DAC.
 
-    With no DAC, no library or no I2S pins every method does nothing."""
+    Setting up pulses ``board.PERIPH_RESET`` to wake the DAC. On the Fruit Jam
+    that pin also resets the ESP32-C6, so make the Sound before starting WiFi.
+    The pin is held high until :meth:`deinit`.
+
+    With no DAC, no library or no I2S pins, every method does nothing.
+    Call :meth:`deinit`, or use it in a ``with`` block, to free the pins.
+    """
 
     def __init__(self, enabled=True):
         self._synth = None
+        self._humming = False
         self._parts = []  # kept alive while playing; freed if setup fails
         self.error = None
         """Why sound is off, or None when it is playing."""
@@ -38,8 +45,8 @@ class Sound:
             return
         try:
             self._open()
-        except Exception as e:  # pylint: disable=broad-except
-            self._fail(e)
+        except Exception as error:
+            self._fail(error)
 
     def _open(self):  # noqa: PLR0914
         # Imported here so a board without them still runs, silently.
@@ -126,41 +133,58 @@ class Sound:
         mixer.voice[0].play(synth)
         self._synth = synth
 
-    def _fail(self, error):
-        self.error = error
+    def deinit(self):
+        """Stop the sound and release the DAC clock, the I2S pins and the mixer."""
         self._synth = None
         while self._parts:
             try:
                 self._parts.pop().deinit()
-            except Exception:  # pylint: disable=broad-except
+            except Exception:
                 pass
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exception_type, exception_value, traceback):
+        self.deinit()
+
+    def _fail(self, error):
+        self.deinit()
+        self.error = error
+
     def _press(self, notes):
-        if self._synth:
-            try:
-                self._synth.press(notes)
-            except Exception as e:  # pylint: disable=broad-except
-                self._fail(e)
+        # Callers check self._synth first: without it the notes were never made.
+        try:
+            self._synth.press(notes)
+        except Exception as error:
+            self._fail(error)
 
     def click(self):
-        """One key press."""
+        """Play one key press, picking one of three slightly different keys."""
         if self._synth:
             self._press(random.choice(self._clicks))
 
     def bell(self):
-        """Terminal bell."""
+        """Ring the terminal bell."""
         if self._synth:
             self._press(self._bell)
 
     def thunk(self):
-        """Power switch or degauss relay."""
+        """Play the relay thunk of the power switch or the degauss coil."""
         if self._synth:
             self._press(self._thunk)
 
-    def hum(self, on):
-        """Faint mains hum, on or off."""
-        if self._synth:
-            if on:
-                self._press(self._hum)
-            else:
-                self._synth.release(self._hum)
+    @property
+    def hum(self):
+        """True while the faint mains hum plays. Set it to start or stop the hum."""
+        return self._humming
+
+    @hum.setter
+    def hum(self, value):
+        if not self._synth:
+            return
+        self._humming = bool(value)
+        if self._humming:
+            self._press(self._hum)
+        else:
+            self._synth.release(self._hum)
