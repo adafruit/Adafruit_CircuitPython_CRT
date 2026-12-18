@@ -90,12 +90,13 @@ class Noise:
                     shift = 1 if random.random() < 0.5 else -1
             v = shift
             if amplitude:
-                v += int(round(amplitude * math.sin(i * 0.35 + self._phase)))
+                v += round(amplitude * math.sin(i * 0.35 + self._phase))
             offsets[i] = v
 
-        # Static drifts to a new random position each update.
-        # Shift only up/left so the grid always covers the tube's right/bottom edge.
-        self._grid.x = TX - random.randint(0, TILE - 1)
-        self._grid.y = TY - random.randint(0, TILE - 1)
+        if not self.group.hidden:
+            # Static drifts to a new random position each update.
+            # Shift only up/left so the grid always covers the tube's right/bottom edge.
+            self._grid.x = TX - random.randint(0, TILE - 1)
+            self._grid.y = TY - random.randint(0, TILE - 1)
 
         return offsets

@@ -83,10 +83,7 @@ def make_display():
     displayio.release_displays()
     framebuffer = picodvi.Framebuffer(W, H, color_depth=16, **pins)
     display = FramebufferDisplay(framebuffer, auto_refresh=False)
-    try:
-        supervisor.runtime.display = display  # keeps errors visible after code.py ends
-    except AttributeError:
-        pass
+    supervisor.runtime.display = display  # keeps errors visible after code.py ends
     return display
 
 
@@ -257,6 +254,8 @@ class CRT:
     def glitch(self, seconds=0.8):
         """Tear the picture sideways for a moment, like a sync fault.
 
+        :param float seconds: how long the picture tears.
+
         Only visible when the ``hsync`` effect is on.
         """
         if self._effects["hsync"]:
@@ -275,9 +274,11 @@ class CRT:
     # --- the frame ---
 
     def update(self, dt=None):
-        """Advance by ``dt`` seconds, or the time since the last call, and draw.
+        """Advance the picture in time and draw one frame.
 
-        Returns the seconds it advanced.
+        :param float dt: the seconds to advance. None uses the time since the last call.
+        :return: the seconds it advanced, 0 on the first frame after a profile change.
+        :rtype: float
         """
         now = supervisor.ticks_ms()
         if dt is None:

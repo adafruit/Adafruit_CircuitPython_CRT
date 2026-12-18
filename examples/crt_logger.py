@@ -9,9 +9,8 @@ import microcontroller
 
 import adafruit_crt
 
-screen = adafruit_crt.CRT(
-    profile="Lear Siegler ADM-3A"
-)  # long persistence: scrolling leaves trails
+# The ADM-3A's long persistence leaves trails as the lines scroll.
+screen = adafruit_crt.CRT(profile="Lear Siegler ADM-3A")
 screen.write("\x1b[1m  TIME     CPU TEMP    FREE RAM\x1b[0m\r\n")
 
 start = time.monotonic()
@@ -20,9 +19,7 @@ while True:
     now = time.monotonic() - start
     if now - logged >= 1.0:
         logged = now
-        try:
-            temp = f"{microcontroller.cpu.temperature:6.1f} C"
-        except (AttributeError, TypeError, ValueError):
-            temp = "    n/a "
-        screen.write(f"{now:7.1f}   {temp}   {gc.mem_free():9d}\r\n")
+        celsius = microcontroller.cpu.temperature
+        temperature = "    n/a " if celsius is None else f"{celsius:6.1f} C"
+        screen.write(f"{now:7.1f}   {temperature}   {gc.mem_free():9d}\r\n")
     screen.update()

@@ -62,3 +62,7 @@ bell. Copy both files to ``CIRCUITPY``.
 .. literalinclude:: ../examples/crt_1993/code.py
     :caption: examples/crt_1993/code.py
     :linenos:
+
+.. literalinclude:: ../examples/crt_1993/sessions.py
+    :caption: examples/crt_1993/sessions.py
+    :linenos:

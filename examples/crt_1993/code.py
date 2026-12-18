@@ -19,7 +19,7 @@ import adafruit_crt
 # The DVI framebuffer needs internal SRAM, so it comes before everything else.
 screen = adafruit_crt.CRT(profile=adafruit_crt.PROFILES[0], power=False)
 
-from sessions import Show
+from sessions import BELL, NEXT, Show
 
 from adafruit_crt.sound import Sound
 
@@ -139,15 +139,10 @@ class Demo:
             self.typing = False
             self.show.start(screen.profile)
         event = self.show.update(self.t)
-        if event == "next":
+        if event == NEXT:
             self.next_profile()
-        elif event == "degauss":
-            self.degauss()
-        elif event == "bell":
+        elif event == BELL:
             self.sound.bell()
-        elif event == "glitch":
-            self.sound.thunk()
-            screen.glitch(0.8)
 
     def frame(self):
         self.read_buttons()

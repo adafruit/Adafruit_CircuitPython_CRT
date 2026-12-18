@@ -11,6 +11,10 @@ CHUNK_TIME = 0.05  # output arrives in pieces this many seconds apart
 
 CLS = "\x1b[0m\x1b[2J\x1b[H"
 
+# Events Show.update() returns to code.py.
+BELL = "bell"
+NEXT = "next"
+
 # Keys a hurried finger hits instead.
 NEIGHBOURS = {
     "a": "s",
@@ -356,7 +360,7 @@ class Show:
         while self._due <= t and self._drawn < CHARS_PER_UPDATE:
             step = next(self._script)
             if isinstance(step, str):
-                if step == "next":
+                if step == NEXT:
                     self._script = None
                 return step
             self._due += step
@@ -373,8 +377,9 @@ class Show:
         s = s.replace("\n", "\r\n")
         n = max(1, int(self._cps * CHUNK_TIME))
         for i in range(0, len(s), n):
-            self._out(s[i : i + n])
-            yield len(s[i : i + n]) / self._cps
+            chunk = s[i : i + n]
+            self._out(chunk)
+            yield len(chunk) / self._cps
 
     def _key(self, c, echo=True):
         if self._sound:
@@ -436,7 +441,7 @@ class Show:
         for kb in range(0, 8193, 512):
             self._out(f"\r{kb:05d} KB OK")
             yield 0.06
-        yield "bell"
+        yield BELL
         yield from self._send(POST_AFTER)
         yield 0.8
         self._out("LILO boot: ")
@@ -458,7 +463,7 @@ class Show:
         yield from self._run(p, "df", DF, think=1.2)
         yield from self._run("", "shutdown -r now", SHUTDOWN, typo=3, think=2.0, wait=0.8)
         yield 2.5
-        yield "next"
+        yield NEXT
 
     def _dos(self):
         p = "\r\nC:\\>"  # COMMAND.COM leaves a blank line before each prompt
@@ -475,13 +480,13 @@ class Show:
         yield from self._run("\r\nC:\\GAMES>", "cd games", think=0.8)
         yield from self._run("\r\nC:\\GAMES>", "dir /w", GAMES_DIR, think=0.9)
         yield 4.0
-        yield "next"
+        yield NEXT
 
     def _login(self, user, motd, prompt):
         """A serial terminal waking up to the getty on darkstar."""
         self._out(CLS)
         yield 1.2
-        yield "bell"  # the terminal's power-on beep
+        yield BELL  # the terminal's power-on beep
         yield 0.8
         self._out("\r\n")
         yield 0.6
@@ -502,7 +507,7 @@ class Show:
         yield 0.8
         yield from self._send("\n" + ISSUE)
         yield 4.0
-        yield "next"
+        yield NEXT
 
     def _mail(self):
         p = "darkstar:~$ "

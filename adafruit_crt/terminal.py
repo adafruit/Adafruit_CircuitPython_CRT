@@ -50,6 +50,8 @@ class Terminal:
     * ``ESC [ 0 m``, ``1 m``, ``7 m``: plain, bright, inverse text
     * ``ESC [ ? 25 l`` and ``h``: hide and show the cursor
 
+    Each sequence takes at most two numbers; any after the second are ignored.
+
     Writing only updates the character grid. The pixels follow in
     :meth:`adafruit_crt.CRT.update`, a few rows each frame, because every row's glow is
     worked out again when it changes.
@@ -80,7 +82,7 @@ class Terminal:
         self.clear()
 
     def clear(self):
-        """Blank the screen, home the cursor, reset attributes."""
+        """Blank the screen, move the cursor to the top left and go back to plain text."""
         self._x = self._y = 0
         self._bold = self._inverse = False
         self._attr = _NORMAL
