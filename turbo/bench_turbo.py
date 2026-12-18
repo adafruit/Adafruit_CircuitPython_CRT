@@ -32,7 +32,7 @@ def timed(label, fn, n):
     return ms
 
 
-phos = displayio.Bitmap(W, H, 256)
+tube = displayio.Bitmap(W, H, 256)
 text = displayio.Bitmap(W, H, 256)
 for y in range(0, H, 3):
     for x in range(0, W, 5):
@@ -42,15 +42,15 @@ print("stride", stride, "bytes for", W, "pixels")
 
 
 def old_step():
-    bitmaptools.alphablend(phos, phos, text, L8, 1.0, 0.3, blendmode=NORMAL)
+    bitmaptools.alphablend(tube, tube, text, L8, 1.0, 0.3, blendmode=NORMAL)
     for row in range(0, H // ROW_H, 4):  # a few fresh rows, as when text arrives
         y = row * ROW_H
-        bitmaptools.blit(phos, text, 0, y, x1=0, y1=y, x2=W, y2=y + ROW_H, skip_source_index=0)
+        bitmaptools.blit(tube, text, 0, y, x1=0, y1=y, x2=W, y2=y + ROW_H, skip_source_index=0)
 
 
 def new_step():
-    crt_turbo.fade_stamp(phos, text, H // ROW_H, ROW_H, stride, 77, 0x11111)
-    phos.dirty()
+    crt_turbo.fade_stamp(tube, text, H // ROW_H, ROW_H, stride, 77, 0x11111)
+    tube.dirty()
 
 
 a = timed("fade + stamp, bitmaptools", old_step, 10)
@@ -58,15 +58,15 @@ b = timed("fade + stamp, viper", new_step, 10)
 print(f"speedup {a / b:.2f}x")
 
 half = displayio.Bitmap(159, 18, 256)
-tmp = displayio.Bitmap(159, 18, 256)
+scratch = displayio.Bitmap(159, 18, 256)
 hs = stride_of(half)
 
 
 def old_smears():
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (2, 0), (-2, 0), (0, 2), (0, -2)):
-        tmp.fill(0)
+        scratch.fill(0)
         bitmaptools.blit(
-            tmp,
+            scratch,
             half,
             max(dx, 0),
             max(dy, 0),
@@ -75,12 +75,12 @@ def old_smears():
             x2=159 - max(dx, 0),
             y2=18 - max(dy, 0),
         )
-        bitmaptools.alphablend(half, half, tmp, L8, 1.0, 0.5, blendmode=NORMAL)
+        bitmaptools.alphablend(half, half, scratch, L8, 1.0, 0.5, blendmode=NORMAL)
 
 
 def new_smears():
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (2, 0), (-2, 0), (0, 2), (0, -2)):
-        crt_turbo.smear(half, tmp, 159, 18, hs, dx, dy)
+        crt_turbo.smear(half, scratch, 159, 18, hs, dx, dy)
     half.dirty()
 
 

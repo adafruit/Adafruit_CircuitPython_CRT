@@ -33,13 +33,22 @@ import displayio
 import supervisor
 import vectorio
 
-from .config import COLS, EFFECTS, ROWS, H, W
-from .profiles import LEVELS, PROFILES, make_profile, profile
+from ._config import COLS, EFFECTS, ROWS, H, W
+from .profiles import LEVELS, PROFILES, find_profile, make_profile
 
 __version__ = "0.0.0+auto.0"
 __repo__ = "https://github.com/adafruit/Adafruit_CircuitPython_CRT.git"
 
-__all__ = ["CRT", "COLS", "LEVELS", "PROFILES", "ROWS", "make_display", "make_profile", "profile"]
+__all__ = [
+    "COLS",
+    "CRT",
+    "LEVELS",
+    "PROFILES",
+    "ROWS",
+    "find_profile",
+    "make_display",
+    "make_profile",
+]
 
 _TICKS_MASK = (1 << 29) - 1  # supervisor.ticks_ms() wraps here
 _MAX_STEP = 0.25  # longest time step after a stall, in seconds
@@ -115,11 +124,11 @@ class CRT:
                     raise ValueError("unknown effect: " + key)
                 self._effects[key] = bool(value)
         # Imported here, after make_display(), so DVI gets its internal SRAM first.
-        from .glass import Glass  # noqa: PLC0415
-        from .noise import Noise  # noqa: PLC0415
-        from .phosphor import Phosphor  # noqa: PLC0415
-        from .power import Power  # noqa: PLC0415
-        from .scan import Scan  # noqa: PLC0415
+        from ._glass import Glass  # noqa: PLC0415
+        from ._noise import Noise  # noqa: PLC0415
+        from ._phosphor import Phosphor  # noqa: PLC0415
+        from ._power import Power  # noqa: PLC0415
+        from ._scan import Scan  # noqa: PLC0415
         from .terminal import Terminal  # noqa: PLC0415
 
         self.display = display
@@ -171,20 +180,20 @@ class CRT:
     @profile.setter
     def profile(self, value):
         if isinstance(value, str):
-            value = profile(value)
-        p = dict(value)
+            value = find_profile(value)
+        profile = dict(value)
         for name in ("noise", "jitter", "hsync"):
             if not self._effects[name]:
-                p[name] = 0
-        self._profile = p
-        self._scan.set_profile(p)
+                profile[name] = 0
+        self._profile = profile
+        self._scan.set_profile(profile)
         self._backdrop[0] = self._scan.edge
         self._light_glass(self._lit)
-        self._noise.set_profile(p)
-        self._noise.group.hidden = not p["noise"]
+        self._noise.set_profile(profile)
+        self._noise.group.hidden = not profile["noise"]
         self.terminal.clear()
         self._phosphor.clear()
-        self.terminal.set_bloom(p["bloom"])  # also bakes the new scanlines
+        self.terminal._set_bloom(profile["bloom"])  # also bakes the new scanlines
         self._loaded = True
         gc.collect()
 
@@ -205,8 +214,10 @@ class CRT:
     def _light_glass(self, lit):
         self._lit = lit
         if self._glass:
-            p = self._profile
-            self._glass.set_profile(p if lit else {"frame": p["frame"], "fg": p["fg"], "bg": 0})
+            profile = self._profile
+            self._glass.set_profile(
+                profile if lit else {"frame": profile["frame"], "fg": profile["fg"], "bg": 0}
+            )
 
     # --- the switches ---
 
@@ -277,7 +288,7 @@ class CRT:
             self._loaded = False
         self._t += dt
         t = self._t
-        p = self._profile
+        profile = self._profile
         if self._state == _DARK:
             return dt
         if t > _TIME_WRAP and not self.busy:
@@ -285,12 +296,12 @@ class CRT:
         if self._state == _ON and not self._lit and t > _LIT_AFTER:
             self._light_glass(True)
         terminal = self.terminal
-        terminal.cursor_update(t)
-        terminal.flush()
-        self._phosphor.step(dt, p["burnin"])
-        offsets = self._noise.update(t, dt, p)
+        terminal._update_cursor(t)
+        terminal._flush()
+        self._phosphor.step(dt, profile["burnin"])
+        offsets = self._noise.update(t, dt, profile)
         self._busy = self._power.update(t)  # adds the degauss wobble to offsets
-        self._scan.update(t, p, offsets)
+        self._scan.update(t, profile, offsets)
         self.display.refresh()
         if self._state == _CLOSING and not self._busy:
             self._state = _DARK

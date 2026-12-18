@@ -7,14 +7,14 @@ import random
 
 import displayio
 
-from .config import BAND, BANDS, CELL_H, ROWS, TW, TX, TY
+from ._config import BAND, BANDS, CELL_H, ROWS, TW, TX, TY
 from .profiles import ramp
 
 # Brightness of each palette level. BASE is the normal picture.
 GAINS = (0.70, 0.76, 0.82, 0.88, 0.94, 1.0, 1.03, 1.06, 1.09, 1.12)
 # Part of the fg colour added to the background, so the glow line shows on black.
 LIFTS = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.012, 0.025, 0.04, 0.055)
-LEVELS = len(GAINS)
+GAIN_LEVELS = len(GAINS)
 BASE = 5
 
 GLOW_PERIOD = 6.0  # seconds for the glow line to cross the tube
@@ -28,12 +28,12 @@ class Scan:
         self._effects = effects
         self.group = displayio.Group(x=TX, y=TY)
         self._phosphor = phosphor
-        self._pals = [displayio.Palette(256) for _ in range(LEVELS)]
+        self._palettes = [displayio.Palette(256) for _ in range(GAIN_LEVELS)]
         self._bands = []
         for i in range(BANDS):
             band = displayio.TileGrid(
-                phosphor.phos,
-                pixel_shader=self._pals[BASE],
+                phosphor.tube,
+                pixel_shader=self._palettes[BASE],
                 tile_width=TW,
                 tile_height=BAND,
                 default_tile=i,
@@ -49,18 +49,18 @@ class Scan:
         for i in range(BANDS):
             edge = min(i, BANDS - 1 - i)
             self._vignette[i] = max(0, 4 - edge // 2) if self._effects["vignette"] else 0
-        self._flick = 0
-        self._flick_at = 0
+        self._flicker = 0
+        self._flicker_time = 0
 
-    def set_profile(self, p):  # noqa: PLR0914
-        # Phosphor bakes the scanlines; call Terminal.set_bloom() after this.
-        self._phosphor.scanlines = p["scanlines"] if self._effects["scanlines"] else 0
+    def set_profile(self, profile):  # noqa: PLR0914
+        # Phosphor bakes the scanlines; call Terminal._set_bloom() after this.
+        self._phosphor.scanlines = profile["scanlines"] if self._effects["scanlines"] else 0
 
-        fg = p["fg"]
-        colors = ramp(fg, p["bg"])
+        fg = profile["fg"]
+        colors = ramp(fg, profile["bg"])
         fr, fgr, fb = fg >> 16, (fg >> 8) & 255, fg & 255
-        for n in range(LEVELS):
-            pal = self._pals[n]
+        for n in range(GAIN_LEVELS):
+            pal = self._palettes[n]
             gain = int(GAINS[n] * 256)
             lift = int(LIFTS[n] * 256)
             r0, g0, b0 = fr * lift, fgr * lift, fb * lift
@@ -78,41 +78,41 @@ class Scan:
             pal[0] &= 0xF8F8F8
         # On a coloured background the scanlines show between the letters too.
         lines = self._phosphor.scanlines
-        self._phosphor.ruled = bool(p["bg"] and lines)
+        self._phosphor.ruled = bool(profile["bg"] and lines)
         if self._phosphor.ruled:
-            for pal in self._pals:
+            for pal in self._palettes:
                 c = pal[0]
                 dark = 0
                 for shift in (16, 8, 0):
                     dark |= int(((c >> shift) & 255) * (1 - 0.4 * lines)) << shift
                 pal[1] = dark
 
-        self.edge = self._pals[BASE - 3][0]  # background near the rim
+        self.edge = self._palettes[BASE - 3][0]  # background near the rim
 
         # Rows near the top and bottom lean right, like the edge of a curved tube.
-        depth = p["curve"] * CURVE_MAX
+        depth = profile["curve"] * CURVE_MAX
         mid = (ROWS - 1) / 2
         for i in range(BANDS):
             # One shift per text row, so letters are never sheared.
             d = (i * BAND // CELL_H - mid) / mid
             self._curve[i] = int(depth * d * d + 0.5)
 
-    def update(self, t, p, offsets):
+    def update(self, t, profile, offsets):
         if self._effects["flicker"]:
-            if not 0 <= t - self._flick_at < FLICKER_STEP:
-                self._flick_at = t
-                self._flick = -1 if random.random() < p["flicker"] * 0.5 else 0
+            if not 0 <= t - self._flicker_time < FLICKER_STEP:
+                self._flicker_time = t
+                self._flicker = -1 if random.random() < profile["flicker"] * 0.5 else 0
         else:
-            self._flick = 0
+            self._flicker = 0
 
-        glow = p["glowline"] if self._effects["glowline"] else 0
+        glow = profile["glowline"] if self._effects["glowline"] else 0
         # In 1/16 bands, integers to avoid allocation. Starts and ends off the tube.
         centre = int((t % GLOW_PERIOD) / GLOW_PERIOD * (BANDS + 2 * GLOW_HALF) * 16)
         centre -= GLOW_HALF * 16
-        peak = min(math.ceil(glow * 8), LEVELS - 1 - BASE)
+        peak = min(math.ceil(glow * 8), GAIN_LEVELS - 1 - BASE)
 
-        flick = self._flick
-        pals = self._pals
+        flick = self._flicker
+        pals = self._palettes
         levels = self._level
         xs = self._x
         curve = self._curve

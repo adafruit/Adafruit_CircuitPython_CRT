@@ -5,7 +5,7 @@
 import bitmaptools
 import displayio
 
-from .config import BAND, BANDS, TH, H, W
+from ._config import BAND, BANDS, TH, H, W
 
 # Palette slots. Four-sided parts use slot + 0 top, 1 left, 2 right, 3 bottom.
 CLEAR = 0
@@ -132,11 +132,11 @@ class Glass:
             x = W // 2 - _half_width(H / 2 - y - 0.5, opening) + 1
             bitmap[x, y] = GLINT
 
-    def set_profile(self, p):
+    def set_profile(self, profile):
         """Recolour from the profile's frame, fg and bg. No redraw."""
-        frame = p.get("frame", DEFAULT_FRAME)
-        fg = p.get("fg", 0xFFFFFF)
-        bg = p.get("bg", 0)
+        frame = profile.get("frame", DEFAULT_FRAME)
+        fg = profile.get("fg", 0xFFFFFF)
+        bg = profile.get("bg", 0)
         pal = self._palette
         for i in range(4):
             pal[FACE + i] = _shade(frame, FACE_SHADE[i])

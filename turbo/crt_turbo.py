@@ -16,36 +16,36 @@ import micropython
 
 
 @micropython.viper
-def fade_stamp(phos, text, rows: int, row_h: int, stride: int, k: int, fresh: int):  # noqa: PLR0913, PLR0917
-    """phos moves k/256 of the way to text; rows flagged in `fresh` take text's lit pixels.
+def fade_stamp(tube, text, rows: int, row_h: int, stride: int, strength: int, fresh: int):  # noqa: PLR0913, PLR0917
+    """tube moves strength/256 of the way to text; rows flagged in `fresh` take text's lit pixels.
 
     One pass over the picture in place of bitmaptools.alphablend plus a blit per fresh row.
     """
-    p = ptr8(phos)
+    pixels = ptr8(tube)
     t = ptr8(text)
     i = 0
     for row in range(rows):
         stamp = (fresh >> row) & 1
         end = i + row_h * stride
         while i < end:
-            a = p[i]
+            a = pixels[i]
             b = t[i]
             if stamp and b:
-                p[i] = b
+                pixels[i] = b
             elif a != b:
-                a += ((b - a) * k) >> 8
-                p[i] = a
+                a += ((b - a) * strength) >> 8
+                pixels[i] = a
             i += 1
 
 
 @micropython.viper
-def smear(bitmap, tmp, w: int, h: int, stride: int, dx: int, dy: int):  # noqa: PLR0913, PLR0917
+def smear(bitmap, scratch, w: int, h: int, stride: int, dx: int, dy: int):  # noqa: PLR0913, PLR0917
     """bitmap = bitmap/2 + (bitmap moved by dx, dy)/2, the halo's blur step.
 
-    tmp must be at least as large as bitmap. Replaces fill + blit + alphablend.
+    scratch must be at least as large as bitmap. Replaces fill + blit + alphablend.
     """
     b = ptr8(bitmap)
-    s = ptr8(tmp)
+    s = ptr8(scratch)
     n = h * stride
     i = 0
     while i < n:

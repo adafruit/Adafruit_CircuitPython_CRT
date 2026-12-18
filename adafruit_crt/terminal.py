@@ -11,7 +11,7 @@ import bitmaptools
 import displayio
 import terminalio
 
-from .config import CELL_H, CELL_W, COLS, ROWS, TH, TW
+from ._config import CELL_H, CELL_W, COLS, ROWS, TH, TW
 
 NORMAL_LEVEL = 192
 BRIGHT_LEVEL = 255
@@ -69,11 +69,11 @@ class Terminal:
         self._unicode = {}  # code point -> glyph index
         self._bloom = 0.0
         self._cursor_on = True
-        self._seen = None  # cursor position at the last cursor_update
+        self._seen = None  # cursor position at the last _update_cursor
         self._blink_start = 0.0
         self._state = _TEXT
         self._params = [0, 0]
-        self._nparam = 0
+        self._parameter_count = 0
         self._private = False  # the sequence started ESC [ ?
         self.cursor_visible = True
         """False hides the cursor. ``ESC [ ? 25 l`` and ``ESC [ ? 25 h`` set it too."""
@@ -139,7 +139,7 @@ class Terminal:
         if self._y < ROWS - 1:
             self._y += 1
             return
-        # Rotate the row buffers; flush() moves the pixels with one blit.
+        # Rotate the row buffers; _flush() moves the pixels with one blit.
         for rows in (self._glyphs, self._attrs):
             row = rows.pop(0)
             row[:] = _BLANK
@@ -159,19 +159,19 @@ class Terminal:
             # Only CSI sequences are known; drop any other escape.
             self._state = _CSI if c == 91 else _TEXT
             self._params[0] = self._params[1] = 0
-            self._nparam = 0
+            self._parameter_count = 0
             self._private = False
         elif c == 63:  # ?
             self._private = True
         elif 48 <= c <= 57:
-            if self._nparam < 2:
-                value = self._params[self._nparam] * 10 + c - 48
-                self._params[self._nparam] = min(value, 999)
+            if self._parameter_count < 2:
+                value = self._params[self._parameter_count] * 10 + c - 48
+                self._params[self._parameter_count] = min(value, 999)
         elif c == 59:
-            if self._nparam == 0:
-                self._nparam = 1
+            if self._parameter_count == 0:
+                self._parameter_count = 1
             else:
-                self._nparam = 2  # more than two parameters: ignore the rest
+                self._parameter_count = 2  # more than two parameters: ignore the rest
         elif 64 <= c <= 126:
             self._state = _TEXT
             self._command(c)
@@ -214,7 +214,7 @@ class Terminal:
                 self._blank(self._y, min(self._x, COLS), COLS)
         elif c == 109:  # m
             self._sgr(first)
-            if self._nparam:
+            if self._parameter_count:
                 self._sgr(second)
 
     def _blank(self, row, start, end):
@@ -232,22 +232,22 @@ class Terminal:
             self._inverse = True
         self._attr = _INVERSE if self._inverse else _BRIGHT if self._bold else _NORMAL
 
-    def set_bloom(self, x):
+    def _set_bloom(self, x):
         """Change the glow and redraw every row."""
         self._bloom = x
         for row in range(ROWS):
             self._dirty[row] = 2
-        self.flush(ROWS)
+        self._flush(ROWS)
 
-    def cursor_update(self, t):
-        """Set the blink phase; the next flush() draws it."""
+    def _update_cursor(self, t):
+        """Set the blink phase; the next _flush() draws it."""
         seen = self._y * (COLS + 1) + self._x
         if seen != self._seen:  # stay solid while moving
             self._seen = seen
             self._blink_start = t
         self._cursor_on = int((t - self._blink_start) / BLINK) % 2 == 0
 
-    def flush(self, limit=ROWS_PER_FLUSH):  # noqa: PLR0912
+    def _flush(self, limit=ROWS_PER_FLUSH):  # noqa: PLR0912
         """Redraw up to ``limit`` changed rows; the rest follow on later calls."""
         if self._scrolls:
             if self._scrolls < ROWS:

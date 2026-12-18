@@ -24,7 +24,7 @@ LEVELS = (
 def make_profile(name, fg, bg=0x000000, frame=0x8C8474, **levels):
     """Make a screen look.
 
-    :param str name: shown by examples and used by :func:`profile` to find it
+    :param str name: shown by examples and used by :func:`find_profile` to find it
     :param int fg: phosphor colour as 0xRRGGBB, what full brightness looks like
     :param int bg: colour of an unlit screen
     :param int frame: bezel colour, only drawn when the ``glass`` effect is on
@@ -37,14 +37,14 @@ def make_profile(name, fg, bg=0x000000, frame=0x8C8474, **levels):
     fault tears the picture, ``curve`` the bulge of curved glass and ``scanlines``
     how dark the gaps between lines are.
     """
-    p = {"name": name, "fg": fg, "bg": bg, "frame": frame}
+    profile = {"name": name, "fg": fg, "bg": bg, "frame": frame}
     for key in LEVELS:
-        p[key] = 0.0
+        profile[key] = 0.0
     for key, value in levels.items():
-        if key not in p:
+        if key not in profile:
             raise ValueError("unknown level: " + key)
-        p[key] = value
-    return p
+        profile[key] = value
+    return profile
 
 
 def _profile(name, colors, levels):
@@ -97,12 +97,12 @@ PROFILES = (
 """The built-in screen looks, as dicts made by :func:`make_profile`."""
 
 
-def profile(name):
+def find_profile(name):
     """Return the built-in profile called ``name``, matched without case."""
     want = name.lower()
-    for p in PROFILES:
-        if p["name"].lower() == want:
-            return p
+    for profile in PROFILES:
+        if profile["name"].lower() == want:
+            return profile
     raise ValueError("no profile named " + name)
 
 

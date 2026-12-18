@@ -9,7 +9,7 @@ API Reference
     :members: Terminal
 
 .. automodule:: adafruit_crt.profiles
-    :members: LEVELS, PROFILES, make_profile, profile
+    :members: LEVELS, PROFILES, find_profile, make_profile
 
 .. automodule:: adafruit_crt.sound
     :members: Sound

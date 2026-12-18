@@ -26,17 +26,17 @@ def blend(dst, src, level):
 
 def check_fade_stamp():
     rng = random.Random(1)
-    phos = bytearray(rng.randrange(256) for _ in range(STRIDE * H))
+    tube = bytearray(rng.randrange(256) for _ in range(STRIDE * H))
     text = bytearray(rng.choice((0, 0, 0, 192, 255)) for _ in range(STRIDE * H))
-    k = 77  # about 0.3
+    strength = 77  # about 0.3
     fresh = 0b10  # second text row
-    want = bytearray(phos)
-    want[:] = bytes(blend(phos, text, k / 256))
+    want = bytearray(tube)
+    want[:] = bytes(blend(tube, text, strength / 256))
     for i in range(ROW_H * STRIDE, 2 * ROW_H * STRIDE):
         if text[i]:
             want[i] = text[i]
-    got = bytearray(phos)
-    crt_turbo.fade_stamp(got, text, H // ROW_H, ROW_H, STRIDE, k, fresh)
+    got = bytearray(tube)
+    crt_turbo.fade_stamp(got, text, H // ROW_H, ROW_H, STRIDE, strength, fresh)
     worst = max(abs(a - b) for a, b in zip(got, want))
     assert worst <= 1, worst
     return worst
@@ -47,7 +47,7 @@ def check_smear():
     w, h, stride = 159, 18, 160
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (2, 0), (-2, 0), (0, 2), (0, -2)):
         img = bytearray(rng.randrange(256) for _ in range(stride * h))
-        moved = bytearray(stride * h)  # tmp after fill(0) and the offset blit
+        moved = bytearray(stride * h)  # scratch after fill(0) and the offset blit
         for y in range(h):
             for x in range(w):
                 sx, sy = x - dx, y - dy

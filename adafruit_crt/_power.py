@@ -12,7 +12,7 @@ import math
 import displayio
 import vectorio
 
-from .config import BANDS, TH, TW, TX, TY, H, W
+from ._config import BANDS, TH, TW, TX, TY, H, W
 
 ON_TIME = 1.2
 OFF_TIME = 1.1

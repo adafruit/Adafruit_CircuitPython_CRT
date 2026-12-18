@@ -7,7 +7,7 @@ import random
 
 import displayio
 
-from .config import BAND, BANDS, CELL_H, TH, TW, TX, TY
+from ._config import BAND, BANDS, CELL_H, TH, TW, TX, TY
 
 TILE = 64
 GRID_W = (TW + TILE) // TILE + 1  # one extra tile each way hides shift edges
@@ -22,21 +22,21 @@ class Noise:
         self._phase = 0.0
         self.offsets = [0] * BANDS
 
-        self._tex = displayio.Bitmap(TILE, TILE, 4)
+        self._texture = displayio.Bitmap(TILE, TILE, 4)
         for i in range(TILE * TILE):
             if random.random() < SPECK_DENSITY:
-                self._tex[i] = 1 + random.randint(0, 2)
+                self._texture[i] = 1 + random.randint(0, 2)
 
-        self._pal = displayio.Palette(4)
-        self._pal.make_transparent(0)
-        self._pal[1] = 0x202020
-        self._pal[2] = 0x404040
-        self._pal[3] = 0x686868
+        self._palette = displayio.Palette(4)
+        self._palette.make_transparent(0)
+        self._palette[1] = 0x202020
+        self._palette[2] = 0x404040
+        self._palette[3] = 0x686868
 
         self.group = displayio.Group()
         self._grid = displayio.TileGrid(
-            self._tex,
-            pixel_shader=self._pal,
+            self._texture,
+            pixel_shader=self._palette,
             width=GRID_W,
             height=GRID_H,
             tile_width=TILE,
@@ -46,51 +46,51 @@ class Noise:
         )
         self.group.append(self._grid)
 
-    def set_profile(self, p):
+    def set_profile(self, profile):
         # Scale speck brightness by the profile's noise level.
-        fg = p["fg"]
-        bg = p["bg"]
-        k = 0.4 + 0.6 * p["noise"]
+        fg = profile["fg"]
+        bg = profile["bg"]
+        strength = 0.4 + 0.6 * profile["noise"]
         for idx, base in ((1, 0.25), (2, 0.45), (3, 0.7)):
             color = 0
             for shift in (16, 8, 0):
                 low = (bg >> shift) & 0xFF
                 high = (fg >> shift) & 0xFF
-                color |= int(low + (high - low) * base * k) << shift
-            self._pal[idx] = color
+                color |= int(low + (high - low) * base * strength) << shift
+            self._palette[idx] = color
 
     def burst(self, seconds):
         """Lose sync now, at full strength whatever the profile."""
         self._forced = True
         self._burst = max(self._burst, seconds)
 
-    def update(self, t, dt, p):
+    def update(self, t, dt, profile):
         offsets = self.offsets
 
         # Occasional bursts of sync loss, rarer when hsync is low.
-        if self._burst <= 0.0 and random.random() < dt * 0.05 * p["hsync"]:
+        if self._burst <= 0.0 and random.random() < dt * 0.05 * profile["hsync"]:
             self._burst = 0.3 + 0.4 * random.random()
         if self._burst > 0.0:
             self._burst -= dt
         self._phase += dt * 9.0
 
-        amp = 0.0
+        amplitude = 0.0
         if self._burst > 0.0:
-            amp = 3.5 * (1.0 if self._forced else p["hsync"])
+            amplitude = 3.5 * (1.0 if self._forced else profile["hsync"])
         else:
             self._forced = False
 
         # Mostly 0; rare +/-1 jitter per text row, scaled by profile.
-        jit = 0.03 * p["jitter"]
+        jitter_chance = 0.03 * profile["jitter"]
         shift = 0
         for i in range(BANDS):
             if i % (CELL_H // BAND) == 0:
                 shift = 0
-                if random.random() < jit:
+                if random.random() < jitter_chance:
                     shift = 1 if random.random() < 0.5 else -1
             v = shift
-            if amp:
-                v += int(round(amp * math.sin(i * 0.35 + self._phase)))
+            if amplitude:
+                v += int(round(amplitude * math.sin(i * 0.35 + self._phase)))
             offsets[i] = v
 
         # Static drifts to a new random position each update.
