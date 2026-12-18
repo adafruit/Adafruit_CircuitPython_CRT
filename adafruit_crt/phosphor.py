@@ -7,7 +7,7 @@ import math
 import bitmaptools
 import displayio
 
-from .config import CELL_H, FX, ROWS, TH, TW
+from .config import CELL_H, ROWS, TH, TW
 
 _L8 = displayio.Colorspace.L8
 _SCREEN = bitmaptools.BlendMode.Screen
@@ -23,7 +23,8 @@ _HW, _HH = TW // 2, 3 * CELL_H // 2  # half-size strip: the row and one row each
 
 
 class Phosphor:
-    def __init__(self):
+    def __init__(self, effects):
+        self._effects = effects
         self.raw = displayio.Bitmap(TW, TH, 256)  # plain glyphs, drawn by Terminal
         self.text = displayio.Bitmap(TW, TH, 256)  # what the beam draws: glyphs with glow
         self.phos = displayio.Bitmap(TW, TH, 256)  # what the tube shows
@@ -42,9 +43,6 @@ class Phosphor:
         self._fat = displayio.Bitmap(TW, 3 * CELL_H, 256)
         self._half = displayio.Bitmap(_HW, _HH, 256)
         self._half_tmp = displayio.Bitmap(_HW, _HH, 256)
-
-    def set_mask(self, mask):
-        """Does nothing, kept for callers. Scanlines are baked by bake_row."""
 
     @staticmethod
     def _smear(bitmap, tmp, dx, dy, amount=0.5):
@@ -94,9 +92,9 @@ class Phosphor:
     def bake_row(self, row, bloom):
         """Build text row `row` from the plain glyphs in raw: glow, beam blur, scanlines."""
         self.fresh |= 1 << row
-        if not FX["bloom"]:
+        if not self._effects["bloom"]:
             bloom = 0
-        lines = min(self.scanlines, 1.0) if FX["scanlines"] else 0
+        lines = min(self.scanlines, 1.0) if self._effects["scanlines"] else 0
         y = row * CELL_H
         text, glyph, tmp = self.text, self._glyph, self._tmp
         bitmaptools.blit(glyph, self.raw, 0, 0, x1=0, y1=y, x2=TW, y2=y + CELL_H)
@@ -141,7 +139,7 @@ class Phosphor:
         """Fade the old image toward the new one, then stamp the lit pixels at their own level."""
         text = self.text
         phos = self.phos
-        if not FX["burnin"]:
+        if not self._effects["burnin"]:
             bitmaptools.blit(phos, text, 0, 0)
             return
         fade = _FADE_MIN + (_FADE_MAX - _FADE_MIN) * min(max(burnin, 0.0), 1.0)

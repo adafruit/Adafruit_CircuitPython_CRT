@@ -333,7 +333,6 @@ class Show:
         self._sound = sound
         self._script = None
         self._cps = 960
-        self._t = None  # time of the current update
         self._start = None
         self._due = 0.0
         self._drawn = 0
@@ -349,7 +348,6 @@ class Show:
         """Run whatever is due. Returns an event name or None."""
         if self._script is None:
             return None
-        self._t = t
         if self._start is None:
             self._start = self._due = t
         elif t - self._due > 0.5:

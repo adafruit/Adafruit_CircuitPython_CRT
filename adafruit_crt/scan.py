@@ -7,7 +7,7 @@ import random
 
 import displayio
 
-from .config import BAND, BANDS, CELL_H, FX, ROWS, TW, TX, TY
+from .config import BAND, BANDS, CELL_H, ROWS, TW, TX, TY
 from .profiles import ramp
 
 # Brightness of each palette level. BASE is the normal picture.
@@ -24,7 +24,8 @@ CURVE_MAX = 4  # px
 
 
 class Scan:
-    def __init__(self, phosphor):
+    def __init__(self, phosphor, effects):
+        self._effects = effects
         self.group = displayio.Group(x=TX, y=TY)
         self._phosphor = phosphor
         self._pals = [displayio.Palette(256) for _ in range(LEVELS)]
@@ -47,13 +48,13 @@ class Scan:
         self._vignette = bytearray(BANDS)
         for i in range(BANDS):
             edge = min(i, BANDS - 1 - i)
-            self._vignette[i] = max(0, 4 - edge // 2) if FX["vignette"] else 0
+            self._vignette[i] = max(0, 4 - edge // 2) if self._effects["vignette"] else 0
         self._flick = 0
         self._flick_at = 0
 
     def set_profile(self, p):  # noqa: PLR0914
         # Phosphor bakes the scanlines; call Terminal.set_bloom() after this.
-        self._phosphor.scanlines = p["scanlines"] if FX["scanlines"] else 0
+        self._phosphor.scanlines = p["scanlines"] if self._effects["scanlines"] else 0
 
         fg = p["fg"]
         colors = ramp(fg, p["bg"])
@@ -97,14 +98,14 @@ class Scan:
             self._curve[i] = int(depth * d * d + 0.5)
 
     def update(self, t, p, offsets):
-        if FX["flicker"]:
+        if self._effects["flicker"]:
             if not 0 <= t - self._flick_at < FLICKER_STEP:
                 self._flick_at = t
                 self._flick = -1 if random.random() < p["flicker"] * 0.5 else 0
         else:
             self._flick = 0
 
-        glow = p["glowline"] if FX["glowline"] else 0
+        glow = p["glowline"] if self._effects["glowline"] else 0
         # In 1/16 bands, integers to avoid allocation. Starts and ends off the tube.
         centre = int((t % GLOW_PERIOD) / GLOW_PERIOD * (BANDS + 2 * GLOW_HALF) * 16)
         centre -= GLOW_HALF * 16

@@ -102,10 +102,6 @@ class Glass:
                 )
             )
 
-        half = TH / 2
-        self.curve = tuple(
-            int(3.6 * abs((i * BAND + BAND / 2 - half) / half) ** 4 + 0.5) for i in range(BANDS)
-        )
         self.set_profile({})
 
     def _span(self, x1, x2, y, color):

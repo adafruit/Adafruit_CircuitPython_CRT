@@ -30,8 +30,7 @@ def _rect(color, width, height, x, y):
 
 
 class Power:
-    def __init__(self, root, scan, noise):
-        # root and scan are part of the contract; the overlay needs neither.
+    def __init__(self, noise):
         self._noise = noise
         half = H // 2
         self._top = _rect(0, W, half, 0, 0)

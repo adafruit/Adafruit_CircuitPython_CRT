@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Mikey Sklar for Adafruit Industries
 # SPDX-License-Identifier: MIT
-"""Screen geometry and effect switches for the CRT demo."""
+"""Screen geometry and the default effect switches for the CRT library."""
 
 W, H = 320, 240
 CELL_W, CELL_H = 6, 12
@@ -10,8 +10,8 @@ TX, TY = (W - TW) // 2, (H - TH) // 2
 BAND = 4
 BANDS = TH // BAND
 
-# Turn effects off here to gain speed.
-FX = {
+# Copied by each CRT, which takes changes through its effects argument.
+EFFECTS = {
     "bloom": True,
     "burnin": True,
     "scanlines": True,
@@ -22,5 +22,4 @@ FX = {
     "hsync": True,
     "glass": False,  # drawn bezel and glare
     "vignette": False,  # darker top and bottom rows
-    "sound": True,
 }

@@ -33,7 +33,7 @@ import displayio
 import supervisor
 import vectorio
 
-from .config import COLS, FX, ROWS, H, W
+from .config import COLS, EFFECTS, ROWS, H, W
 from .profiles import LEVELS, PROFILES, make_profile, profile
 
 __version__ = "0.0.0+auto.0"
@@ -45,6 +45,7 @@ _TICKS_MASK = (1 << 29) - 1  # supervisor.ticks_ms() wraps here
 _MAX_STEP = 0.25  # longest time step after a stall, in seconds
 _LIT_AFTER = 0.6  # seconds after power on when the picture reaches the glare
 _ON, _CLOSING, _DARK = 0, 1, 2
+_TIME_WRAP = 3600.0  # seconds; keeps the float clock precise on a long run
 
 
 def make_display():
@@ -87,7 +88,7 @@ class CRT:
     :param profile: the look, a profile dict or the name of a built-in one
     :param dict effects: switch effects off for speed, for example ``{"bloom": False}``.
         Keys: bloom, burnin, scanlines, flicker, glowline, noise, jitter, hsync,
-        glass, vignette. Effects apply to every CRT made after the change.
+        glass, vignette.
     :param bool power: True runs the power-on animation, False starts dark
 
     Write text with :meth:`write`, and call :meth:`update` as often as you can:
@@ -107,11 +108,12 @@ class CRT:
     def __init__(self, display=None, profile=None, effects=None, power=True):  # noqa: PLR0913
         if display is None:
             display = make_display()
+        self._effects = dict(EFFECTS)
         if effects:
             for key, value in effects.items():
-                if key not in FX:
+                if key not in EFFECTS:
                     raise ValueError("unknown effect: " + key)
-                FX[key] = bool(value)
+                self._effects[key] = bool(value)
         # Imported here, after make_display(), so DVI gets its internal SRAM first.
         from .glass import Glass  # noqa: PLC0415
         from .noise import Noise  # noqa: PLC0415
@@ -122,17 +124,17 @@ class CRT:
 
         self.display = display
         """The display the CRT draws on."""
-        self._phosphor = Phosphor()
+        self._phosphor = Phosphor(self._effects)
         self.terminal = Terminal(self._phosphor)
         """The :class:`~adafruit_crt.terminal.Terminal` holding the text."""
-        self._scan = Scan(self._phosphor)
+        self._scan = Scan(self._phosphor, self._effects)
         self._noise = Noise()
-        self._glass = Glass() if FX["glass"] else None
+        self._glass = Glass() if self._effects["glass"] else None
 
         # Shows wherever the picture does not reach.
         self._backdrop = displayio.Palette(1)
         root = displayio.Group()
-        self._power = Power(root, self._scan, self._noise)
+        self._power = Power(self._noise)
         root.append(vectorio.Rectangle(pixel_shader=self._backdrop, width=W, height=H, x=0, y=0))
         root.append(self._scan.group)
         root.append(self._noise.group)
@@ -172,7 +174,7 @@ class CRT:
             value = profile(value)
         p = dict(value)
         for name in ("noise", "jitter", "hsync"):
-            if not FX[name]:
+            if not self._effects[name]:
                 p[name] = 0
         self._profile = p
         self._scan.set_profile(p)
@@ -187,8 +189,13 @@ class CRT:
         gc.collect()
 
     def switch_to(self, value):
-        """Power off, change to profile ``value``, and power on again."""
-        if self._state == _ON:
+        """Power off, change to profile ``value``, and power on again.
+
+        While the tube is already closing, ``value`` replaces the profile it will load.
+        """
+        if self._state == _CLOSING:
+            self._next = value
+        elif self._state == _ON:
             self._next = value
             self.power_off()
         else:
@@ -217,6 +224,7 @@ class CRT:
         """Switch on: a line grows into the picture. The text is kept."""
         if self._state == _ON:
             return
+        self._next = None
         self._t = 0.0
         self._state = _ON
         self._busy = True
@@ -240,7 +248,7 @@ class CRT:
 
         Only visible when the ``hsync`` effect is on.
         """
-        if FX["hsync"]:
+        if self._effects["hsync"]:
             self._noise.burst(seconds)
 
     # --- text ---
@@ -272,6 +280,8 @@ class CRT:
         p = self._profile
         if self._state == _DARK:
             return dt
+        if t > _TIME_WRAP and not self.busy:
+            self._t = t = t - _TIME_WRAP
         if self._state == _ON and not self._lit and t > _LIT_AFTER:
             self._light_glass(True)
         terminal = self.terminal

@@ -69,7 +69,6 @@ class Sound:
         dac.headphone_output = True
         dac.speaker_output = True
         dac.dac_volume = DAC_DB
-        self._dac = dac
 
         # I2S starts only after the DAC is set up.
         i2s = audiobusio.I2SOut(board.I2S_BCLK, board.I2S_WS, board.I2S_DIN)
