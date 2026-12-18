@@ -1,0 +1,290 @@
+# SPDX-FileCopyrightText: 2026 Mikey Sklar for Adafruit Industries
+# SPDX-License-Identifier: MIT
+"""
+`adafruit_crt`
+================================================================================
+
+A text terminal that looks like an old CRT, drawn over DVI: phosphor glow and
+persistence, scanlines, flicker, the glow line of the scanning beam, and the
+power on, power off and degauss animations.
+
+* Author(s): Mikey Sklar
+
+Implementation Notes
+--------------------
+
+**Hardware:**
+
+* Adafruit Fruit Jam, or another RP2350 board with DVI out and PSRAM
+
+**Software and Dependencies:**
+
+* Adafruit CircuitPython 11 or later: https://circuitpython.org/downloads
+* ``adafruit_tlv320``, only for :mod:`adafruit_crt.sound`
+
+The picture is 320x240. Text is 53 columns by 20 rows of 6x12 cells, using the
+built-in ``terminalio`` font.
+"""
+
+import gc
+
+import board
+import displayio
+import supervisor
+import vectorio
+
+from .config import COLS, FX, ROWS, H, W
+from .profiles import LEVELS, PROFILES, make_profile, profile
+
+__version__ = "0.0.0+auto.0"
+__repo__ = "https://github.com/adafruit/Adafruit_CircuitPython_CRT.git"
+
+__all__ = ["CRT", "COLS", "LEVELS", "PROFILES", "ROWS", "make_display", "make_profile", "profile"]
+
+_TICKS_MASK = (1 << 29) - 1  # supervisor.ticks_ms() wraps here
+_MAX_STEP = 0.25  # longest time step after a stall, in seconds
+_LIT_AFTER = 0.6  # seconds after power on when the picture reaches the glare
+_ON, _CLOSING, _DARK = 0, 1, 2
+
+
+def make_display():
+    """Start 320x240 DVI on the board's DVI pins and return the display.
+
+    Call it before anything else allocates memory: the framebuffer needs
+    internal SRAM. On a board without DVI it returns ``board.DISPLAY``.
+    """
+    try:
+        import picodvi  # noqa: PLC0415
+        from framebufferio import FramebufferDisplay  # noqa: PLC0415
+
+        pins = {
+            "clk_dp": board.CKP,
+            "clk_dn": board.CKN,
+            "red_dp": board.D0P,
+            "red_dn": board.D0N,
+            "green_dp": board.D1P,
+            "green_dn": board.D1N,
+            "blue_dp": board.D2P,
+            "blue_dn": board.D2N,
+        }
+    except (ImportError, AttributeError):
+        board.DISPLAY.auto_refresh = False
+        return board.DISPLAY
+    displayio.release_displays()
+    framebuffer = picodvi.Framebuffer(W, H, color_depth=16, **pins)
+    display = FramebufferDisplay(framebuffer, auto_refresh=False)
+    try:
+        supervisor.runtime.display = display  # keeps errors visible after code.py ends
+    except AttributeError:
+        pass
+    return display
+
+
+class CRT:
+    """A CRT terminal on a display.
+
+    :param display: a 320x240 display; None starts DVI with :func:`make_display`
+    :param profile: the look, a profile dict or the name of a built-in one
+    :param dict effects: switch effects off for speed, for example ``{"bloom": False}``.
+        Keys: bloom, burnin, scanlines, flicker, glowline, noise, jitter, hsync,
+        glass, vignette. Effects apply to every CRT made after the change.
+    :param bool power: True runs the power-on animation, False starts dark
+
+    Write text with :meth:`write`, and call :meth:`update` as often as you can:
+    it moves the beam, fades the phosphor and draws the frame. Nothing reaches
+    the screen without it.
+
+    .. code-block:: python
+
+        import adafruit_crt
+
+        screen = adafruit_crt.CRT(profile="DEC VT220")
+        screen.write("Hello from 1983\\r\\n$ ")
+        while True:
+            screen.update()
+    """
+
+    def __init__(self, display=None, profile=None, effects=None, power=True):  # noqa: PLR0913
+        if display is None:
+            display = make_display()
+        if effects:
+            for key, value in effects.items():
+                if key not in FX:
+                    raise ValueError("unknown effect: " + key)
+                FX[key] = bool(value)
+        # Imported here, after make_display(), so DVI gets its internal SRAM first.
+        from .glass import Glass  # noqa: PLC0415
+        from .noise import Noise  # noqa: PLC0415
+        from .phosphor import Phosphor  # noqa: PLC0415
+        from .power import Power  # noqa: PLC0415
+        from .scan import Scan  # noqa: PLC0415
+        from .terminal import Terminal  # noqa: PLC0415
+
+        self.display = display
+        """The display the CRT draws on."""
+        self._phosphor = Phosphor()
+        self.terminal = Terminal(self._phosphor)
+        """The :class:`~adafruit_crt.terminal.Terminal` holding the text."""
+        self._scan = Scan(self._phosphor)
+        self._noise = Noise()
+        self._glass = Glass() if FX["glass"] else None
+
+        # Shows wherever the picture does not reach.
+        self._backdrop = displayio.Palette(1)
+        root = displayio.Group()
+        self._power = Power(root, self._scan, self._noise)
+        root.append(vectorio.Rectangle(pixel_shader=self._backdrop, width=W, height=H, x=0, y=0))
+        root.append(self._scan.group)
+        root.append(self._noise.group)
+        root.append(self._power.group)
+        if self._glass:
+            root.append(self._glass.group)
+        self.group = root
+        """The displayio Group with the whole picture, shown on :attr:`display`."""
+        display.root_group = root
+
+        self._profile = None
+        self._next = None  # profile to load once the tube is dark
+        self._state = _DARK
+        self._lit = False
+        self._busy = False
+        self._t = 0.0  # seconds since power on
+        self._last = supervisor.ticks_ms()
+        self._loaded = False
+        self.profile = PROFILES[2] if profile is None else profile
+        if power:
+            self.power_on()
+
+    # --- the look ---
+
+    @property
+    def profile(self):
+        """The current look, as a dict. Set it to a dict or a built-in name.
+
+        Setting it changes the look at once, without an animation, and clears
+        the text. Use :meth:`switch_to` for the off-and-on change of a real monitor.
+        """
+        return self._profile
+
+    @profile.setter
+    def profile(self, value):
+        if isinstance(value, str):
+            value = profile(value)
+        p = dict(value)
+        for name in ("noise", "jitter", "hsync"):
+            if not FX[name]:
+                p[name] = 0
+        self._profile = p
+        self._scan.set_profile(p)
+        self._backdrop[0] = self._scan.edge
+        self._light_glass(self._lit)
+        self._noise.set_profile(p)
+        self._noise.group.hidden = not p["noise"]
+        self.terminal.clear()
+        self._phosphor.clear()
+        self.terminal.set_bloom(p["bloom"])  # also bakes the new scanlines
+        self._loaded = True
+        gc.collect()
+
+    def switch_to(self, value):
+        """Power off, change to profile ``value``, and power on again."""
+        if self._state == _ON:
+            self._next = value
+            self.power_off()
+        else:
+            self.profile = value
+            self.power_on()
+
+    def _light_glass(self, lit):
+        self._lit = lit
+        if self._glass:
+            p = self._profile
+            self._glass.set_profile(p if lit else {"frame": p["frame"], "fg": p["fg"], "bg": 0})
+
+    # --- the switches ---
+
+    @property
+    def is_on(self):
+        """True from :meth:`power_on` until :meth:`power_off` starts."""
+        return self._state == _ON
+
+    @property
+    def busy(self):
+        """True while a power or degauss animation is running."""
+        return self._busy or self._state == _CLOSING
+
+    def power_on(self):
+        """Switch on: a line grows into the picture. The text is kept."""
+        if self._state == _ON:
+            return
+        self._t = 0.0
+        self._state = _ON
+        self._busy = True
+        self._power.on(self._t)
+
+    def power_off(self):
+        """Switch off: the picture collapses to a line and a fading dot."""
+        if self._state != _ON:
+            return
+        self._state = _CLOSING
+        self._light_glass(False)
+        self._power.off(self._t)
+
+    def degauss(self):
+        """Wobble the colours the way the degauss coil does. Ignored while busy."""
+        if self._state == _ON and not self.busy:
+            self._power.degauss(self._t)
+
+    def glitch(self, seconds=0.8):
+        """Tear the picture sideways for a moment, like a sync fault.
+
+        Only visible when the ``hsync`` effect is on.
+        """
+        if FX["hsync"]:
+            self._noise.burst(seconds)
+
+    # --- text ---
+
+    def write(self, text):
+        """Write text to the terminal. Same as ``terminal.write``."""
+        self.terminal.write(text)
+
+    def clear(self):
+        """Blank the text and home the cursor."""
+        self.terminal.clear()
+
+    # --- the frame ---
+
+    def update(self, dt=None):
+        """Advance by ``dt`` seconds, or the time since the last call, and draw.
+
+        Returns the seconds it advanced.
+        """
+        now = supervisor.ticks_ms()
+        if dt is None:
+            dt = min(((now - self._last) & _TICKS_MASK) / 1000, _MAX_STEP)
+        self._last = now
+        if self._loaded:
+            dt = 0  # do not count the time spent setting up
+            self._loaded = False
+        self._t += dt
+        t = self._t
+        p = self._profile
+        if self._state == _DARK:
+            return dt
+        if self._state == _ON and not self._lit and t > _LIT_AFTER:
+            self._light_glass(True)
+        terminal = self.terminal
+        terminal.cursor_update(t)
+        terminal.flush()
+        self._phosphor.step(dt, p["burnin"])
+        offsets = self._noise.update(t, dt, p)
+        self._busy = self._power.update(t)  # adds the degauss wobble to offsets
+        self._scan.update(t, p, offsets)
+        self.display.refresh()
+        if self._state == _CLOSING and not self._busy:
+            self._state = _DARK
+            if self._next is not None:
+                self.profile, self._next = self._next, None
+                self.power_on()
+        return dt
