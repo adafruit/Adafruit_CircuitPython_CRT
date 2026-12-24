@@ -56,8 +56,8 @@ An inverse-video menu bar moved with the arrow keys.
 ----
 
 A PC and six serial terminals around a Slackware box: LILO, a Linux 0.99pl13
-boot, MS-DOS 6.00, mail, vi, rogue, IRIX and Solaris, with key clicks and the
-bell. Copy both files to ``CIRCUITPY``.
+boot, MS-DOS 6.00, mail, vi, rogue, IRIX and Solaris. Copy both
+files to ``CIRCUITPY``.
 
 .. literalinclude:: ../examples/crt_1993/code.py
     :caption: examples/crt_1993/code.py

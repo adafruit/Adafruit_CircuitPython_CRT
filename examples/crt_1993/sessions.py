@@ -11,8 +11,7 @@ CHUNK_TIME = 0.05  # output arrives in pieces this many seconds apart
 
 CLS = "\x1b[0m\x1b[2J\x1b[H"
 
-# Events Show.update() returns to code.py.
-BELL = "bell"
+# The event Show.update() returns to code.py.
 NEXT = "next"
 
 # Keys a hurried finger hits instead.
@@ -330,11 +329,10 @@ PSRINFO = """Status of processor 0 as of: 12/16/93 09:40:12
 
 
 class Show:
-    """Logs in, types and reads. Pass a Sound to hear the keys."""
+    """Logs in, types and reads."""
 
-    def __init__(self, term, sound=None):
+    def __init__(self, term):
         self._term = term
-        self._sound = sound
         self._script = None
         self._cps = 960
         self._start = None
@@ -382,8 +380,6 @@ class Show:
             yield len(chunk) / self._cps
 
     def _key(self, c, echo=True):
-        if self._sound:
-            self._sound.click()
         if echo:
             self._out(c)
 
@@ -441,7 +437,6 @@ class Show:
         for kb in range(0, 8193, 512):
             self._out(f"\r{kb:05d} KB OK")
             yield 0.06
-        yield BELL
         yield from self._send(POST_AFTER)
         yield 0.8
         self._out("LILO boot: ")
@@ -485,9 +480,7 @@ class Show:
     def _login(self, user, motd, prompt):
         """A serial terminal waking up to the getty on darkstar."""
         self._out(CLS)
-        yield 1.2
-        yield BELL  # the terminal's power-on beep
-        yield 0.8
+        yield 2.0
         self._out("\r\n")
         yield 0.6
         yield from self._send(ISSUE.lstrip("\n"))

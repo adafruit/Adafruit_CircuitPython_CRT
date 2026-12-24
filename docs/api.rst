@@ -10,6 +10,3 @@ API Reference
 
 .. automodule:: adafruit_crt.profiles
     :members: LEVELS, PROFILES, find_profile, make_profile
-
-.. automodule:: adafruit_crt.sound
-    :members: Sound

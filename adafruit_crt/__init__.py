@@ -20,7 +20,6 @@ Implementation Notes
 **Software and Dependencies:**
 
 * Adafruit CircuitPython 11 or later: https://circuitpython.org/downloads
-* ``adafruit_tlv320``, only for :mod:`adafruit_crt.sound`
 
 The picture is 320x240. Text is 53 columns by 20 rows of 6x12 cells, using the
 built-in ``terminalio`` font.

@@ -3,7 +3,7 @@
 """Seven 1993 terminals around a Slackware box, on a Fruit Jam over DVI.
 
 Copy this folder's code.py and sessions.py to CIRCUITPY, with the adafruit_crt library
-and adafruit_tlv320 in lib/.
+in lib/.
 
 Button 1: next monitor. Button 2: degauss. Button 3: power.
 Type on a USB keyboard or the serial console to take over the screen.
@@ -19,9 +19,7 @@ import adafruit_crt
 # The DVI framebuffer needs internal SRAM, so it comes before everything else.
 screen = adafruit_crt.CRT(profile=adafruit_crt.PROFILES[0], power=False)
 
-from sessions import BELL, NEXT, Show
-
-from adafruit_crt.sound import Sound
+from sessions import NEXT, Show
 
 IDLE_TIME = 15  # seconds without a key before the show returns
 REPORT_TIME = 5000  # ms between fps reports
@@ -44,8 +42,7 @@ def make_buttons():
 
 class Demo:
     def __init__(self):
-        self.sound = Sound()
-        self.show = Show(screen.terminal, self.sound)
+        self.show = Show(screen.terminal)
         self.buttons = make_buttons()
         self.index = 0
         self.stay_off = False
@@ -59,8 +56,6 @@ class Demo:
     def switch_on(self):
         self.stay_off = False
         self.typing = False
-        self.sound.thunk()
-        self.sound.hum = True
         screen.power_on()
         self.show.start(screen.profile)
 
@@ -68,20 +63,16 @@ class Demo:
         self.index = (self.index + 1) % len(adafruit_crt.PROFILES)
         self.stay_off = False
         if screen.is_on:
-            self.sound.hum = False
-            self.sound.thunk()
             screen.power_off()
 
-    def degauss(self):
+    @staticmethod
+    def degauss():
         if screen.is_on and not screen.busy:
-            self.sound.thunk()
             screen.degauss()
 
     def toggle_power(self):
         if screen.is_on:
             self.stay_off = True
-            self.sound.hum = False
-            self.sound.thunk()
             screen.power_off()
         else:
             self.stay_off = not self.stay_off
@@ -120,7 +111,6 @@ class Demo:
             self.typed = 0
             screen.write(CLEAR + PROMPT)
         self.typed_at = self.t
-        self.sound.click()
         if key in {"\x7f", "\b"}:
             if self.typed:  # never erase the prompt
                 self.typed -= 1
@@ -138,11 +128,8 @@ class Demo:
                 return
             self.typing = False
             self.show.start(screen.profile)
-        event = self.show.update(self.t)
-        if event == NEXT:
+        if self.show.update(self.t) == NEXT:
             self.next_profile()
-        elif event == BELL:
-            self.sound.bell()
 
     def frame(self):
         self.read_buttons()

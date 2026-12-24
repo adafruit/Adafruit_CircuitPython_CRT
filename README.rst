@@ -41,8 +41,6 @@ This library depends on:
 
 * `Adafruit CircuitPython <https://github.com/adafruit/circuitpython>`_ 11 or later
 * An RP2350 board with DVI out and PSRAM, such as the Adafruit Fruit Jam
-* `Adafruit CircuitPython TLV320 <https://github.com/adafruit/Adafruit_CircuitPython_TLV320>`_,
-  only for the optional ``adafruit_crt.sound`` key clicks and bell
 
 It needs ``picodvi``, ``bitmaptools`` and ``displayio``, so it does not run
 under Blinka on a computer.
