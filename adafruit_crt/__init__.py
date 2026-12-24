@@ -4,9 +4,10 @@
 `adafruit_crt`
 ================================================================================
 
-A text terminal that looks like an old CRT, drawn over DVI: phosphor glow and
-persistence, scanlines, flicker, the glow line of the scanning beam, and the
-power on, power off and degauss animations.
+A text terminal with a simulated CRT picture. You write text to it, and it draws
+the text as graphics over DVI, with phosphor glow and persistence, scanlines,
+flicker, the glow line of the scanning beam, and the power on, power off and
+degauss animations.
 
 * Author(s): Mikey Sklar
 

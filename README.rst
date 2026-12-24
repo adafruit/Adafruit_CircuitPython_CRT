@@ -21,11 +21,11 @@ Introduction
     :target: https://github.com/astral-sh/ruff
     :alt: Code Style: Ruff
 
-A text terminal that looks like an old CRT, drawn over DVI: phosphor glow and
-persistence, scanlines, flicker, the glow line of the scanning beam, and the
-power on, power off and degauss animations. Seven monitors are built in, from
-a white DEC VT100 to a long-persistence green ADM-3A, and ``make_profile``
-makes more.
+A text terminal with a simulated CRT picture. You write text to it, and it draws
+the text as graphics over DVI, with phosphor glow and persistence, scanlines,
+flicker, the glow line of the scanning beam, and the power on, power off and
+degauss animations. Seven monitors are built in, from a white DEC VT100 to a
+long-persistence green ADM-3A, and ``make_profile`` makes more.
 
 .. image:: https://raw.githubusercontent.com/mikeysklar/fj-crt-fuzzy-feel/main/media/demo.gif
     :alt: Fruit Jam showing a 486 booting Linux, IRIX, rogue, Solaris and MS-DOS on a CRT look
