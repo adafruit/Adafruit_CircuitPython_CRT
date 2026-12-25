@@ -40,7 +40,7 @@ class Geometry:
         if not 0 < self.tw <= self.w or not 0 < self.th <= self.h:
             raise ValueError(
                 f"{self.cols}x{self.rows} text needs {self.tw}x{self.th} pixels, "
-                f"the screen has {self.w}x{self.h}"
+                + f"the screen has {self.w}x{self.h}"
             )
         self.tx = (self.w - self.tw) // 2
         self.ty = (self.h - self.th) // 2
