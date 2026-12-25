@@ -1,13 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Mikey Sklar for Adafruit Industries
 # SPDX-License-Identifier: MIT
-"""Shows the phosphor bitmap as 54 bands, with flicker, glow line and vignette."""
+"""Shows the phosphor bitmap as bands, with flicker, glow line and vignette."""
 
 import math
 import random
 
 import displayio
 
-from ._config import BAND, BANDS, CELL_H, ROWS, TW, TX, TY
 from .profiles import ramp
 
 # Brightness of each palette level. BASE is the normal picture.
@@ -24,30 +23,31 @@ CURVE_MAX = 4  # px
 
 
 class Scan:
-    def __init__(self, phosphor, effects):
+    def __init__(self, geometry, phosphor, effects):
+        self._geo = geometry
         self._effects = effects
-        self.group = displayio.Group(x=TX, y=TY)
+        self.group = displayio.Group(x=self._geo.tx, y=self._geo.ty)
         self._phosphor = phosphor
         self._palettes = [displayio.Palette(256) for _ in range(GAIN_LEVELS)]
         self._bands = []
-        for i in range(BANDS):
+        for i in range(self._geo.bands):
             band = displayio.TileGrid(
                 phosphor.tube,
                 pixel_shader=self._palettes[BASE],
-                tile_width=TW,
-                tile_height=BAND,
+                tile_width=self._geo.tw,
+                tile_height=self._geo.band,
                 default_tile=i,
-                y=i * BAND,
+                y=i * self._geo.band,
             )
             self._bands.append(band)
             self.group.append(band)
-        self._level = [BASE] * BANDS
-        self._x = [0] * BANDS
-        self._curve = [0] * BANDS
+        self._level = [BASE] * self._geo.bands
+        self._x = [0] * self._geo.bands
+        self._curve = [0] * self._geo.bands
         # Static dimming toward the top and bottom edge.
-        self._vignette = bytearray(BANDS)
-        for i in range(BANDS):
-            edge = min(i, BANDS - 1 - i)
+        self._vignette = bytearray(self._geo.bands)
+        for i in range(self._geo.bands):
+            edge = min(i, self._geo.bands - 1 - i)
             self._vignette[i] = max(0, 4 - edge // 2) if self._effects["vignette"] else 0
         self._flicker = 0
         self._flicker_time = 0
@@ -91,10 +91,10 @@ class Scan:
 
         # Rows near the top and bottom lean right, like the edge of a curved tube.
         depth = profile["curve"] * CURVE_MAX
-        mid = (ROWS - 1) / 2
-        for i in range(BANDS):
+        mid = max((self._geo.rows - 1) / 2, 0.5)
+        for i in range(self._geo.bands):
             # One shift per text row, so letters are never sheared.
-            d = (i * BAND // CELL_H - mid) / mid
+            d = (i * self._geo.band // self._geo.cell_h - mid) / mid
             self._curve[i] = int(depth * d * d + 0.5)
 
     def update(self, t, profile, offsets):
@@ -105,9 +105,10 @@ class Scan:
         else:
             self._flicker = 0
 
+        count = self._geo.bands
         glow = profile["glowline"] if self._effects["glowline"] else 0
         # In 1/16 bands, integers to avoid allocation. Starts and ends off the tube.
-        centre = int((t % GLOW_PERIOD) / GLOW_PERIOD * (BANDS + 2 * GLOW_HALF) * 16)
+        centre = int((t % GLOW_PERIOD) / GLOW_PERIOD * (count + 2 * GLOW_HALF) * 16)
         centre -= GLOW_HALF * 16
         peak = min(math.ceil(glow * 8), GAIN_LEVELS - 1 - BASE)
 
@@ -118,7 +119,7 @@ class Scan:
         curve = self._curve
         vignette = self._vignette
         bands = self._bands
-        for i in range(BANDS):
+        for i in range(count):
             level = BASE + flick - vignette[i]
             if peak:
                 d = abs(i * 16 - centre)

@@ -7,20 +7,17 @@ import random
 
 import displayio
 
-from ._config import BAND, BANDS, CELL_H, TH, TW, TX, TY
-
 TILE = 64
-GRID_W = (TW + TILE) // TILE + 1  # one extra tile each way hides shift edges
-GRID_H = (TH + TILE) // TILE + 1
 SPECK_DENSITY = 0.035  # fraction of texture pixels lit
 
 
 class Noise:
-    def __init__(self):
+    def __init__(self, geometry):
+        self._geo = geometry
         self._burst = 0.0
         self._forced = False
         self._phase = 0.0
-        self.offsets = [0] * BANDS
+        self.offsets = [0] * self._geo.bands
 
         self._texture = displayio.Bitmap(TILE, TILE, 4)
         for i in range(TILE * TILE):
@@ -37,12 +34,12 @@ class Noise:
         self._grid = displayio.TileGrid(
             self._texture,
             pixel_shader=self._palette,
-            width=GRID_W,
-            height=GRID_H,
+            width=(geometry.tw + TILE) // TILE + 1,  # one extra tile each way hides shift edges
+            height=(geometry.th + TILE) // TILE + 1,
             tile_width=TILE,
             tile_height=TILE,
-            x=TX,
-            y=TY,
+            x=self._geo.tx,
+            y=self._geo.ty,
         )
         self.group.append(self._grid)
 
@@ -83,8 +80,8 @@ class Noise:
         # Mostly 0; rare +/-1 jitter per text row, scaled by profile.
         jitter_chance = 0.03 * profile["jitter"]
         shift = 0
-        for i in range(BANDS):
-            if i % (CELL_H // BAND) == 0:
+        for i in range(self._geo.bands):
+            if i % (self._geo.cell_h // self._geo.band) == 0:
                 shift = 0
                 if random.random() < jitter_chance:
                     shift = 1 if random.random() < 0.5 else -1
@@ -96,7 +93,7 @@ class Noise:
         if not self.group.hidden:
             # Static drifts to a new random position each update.
             # Shift only up/left so the grid always covers the tube's right/bottom edge.
-            self._grid.x = TX - random.randint(0, TILE - 1)
-            self._grid.y = TY - random.randint(0, TILE - 1)
+            self._grid.x = self._geo.tx - random.randint(0, TILE - 1)
+            self._grid.y = self._geo.ty - random.randint(0, TILE - 1)
 
         return offsets

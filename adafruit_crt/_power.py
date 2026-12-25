@@ -12,8 +12,6 @@ import math
 import displayio
 import vectorio
 
-from ._config import BANDS, TH, TW, TX, TY, H, W
-
 ON_TIME = 1.2
 OFF_TIME = 1.1
 DEGAUSS_TIME = 1.5
@@ -30,14 +28,17 @@ def _rect(color, width, height, x, y):
 
 
 class Power:
-    def __init__(self, noise):
+    def __init__(self, geometry, noise):
+        self._geo = geometry
         self._noise = noise
-        half = H // 2
-        self._top = _rect(0, W, half, 0, 0)
-        self._bottom = _rect(0, W, half, 0, half)
-        self._line = _rect(0xFFFFFF, _DOT, 2, (W - _DOT) // 2, half - 1)
+        half = self._geo.h // 2
+        self._top = _rect(0, self._geo.w, half, 0, 0)
+        self._bottom = _rect(0, self._geo.w, self._geo.h - half, 0, half)
+        self._line = _rect(0xFFFFFF, _DOT, 2, (self._geo.w - _DOT) // 2, half - 1)
         self._line.hidden = True
-        self._stripes = tuple(_rect(c, TW, 3, TX, TY) for c in _STRIPES)
+        self._stripes = tuple(
+            _rect(c, self._geo.tw, 3, self._geo.tx, self._geo.ty) for c in _STRIPES
+        )
         self.group = displayio.Group()
         for stripe in self._stripes:
             stripe.hidden = True
@@ -68,9 +69,9 @@ class Power:
     def _open(self, f):
         """f = 0 shut (black) .. 1 fully open."""
         self._gap = f
-        gap = int(H // 2 * f)
+        gap = int(self._geo.h // 2 * f)
         self._top.y = -gap
-        self._bottom.y = H // 2 + gap
+        self._bottom.y = self._geo.h // 2 + gap
         self._top.hidden = self._bottom.hidden = f >= 1
 
     def _beam(self, width, level):
@@ -79,7 +80,7 @@ class Power:
         self._line.hidden = not visible
         if visible:
             self._line.width = width
-            self._line.x = (W - width) // 2
+            self._line.x = (self._geo.w - width) // 2
             self._line.pixel_shader[0] = int(255 * level) * 0x010101
 
     def update(self, t):
@@ -101,12 +102,12 @@ class Power:
             self._beam(_DOT, age / 0.2)
         elif age < 0.5:
             self._open(0)
-            self._beam(int(_DOT + (TW - _DOT) * (age - 0.2) / 0.3), 1)
+            self._beam(int(_DOT + (self._geo.tw - _DOT) * (age - 0.2) / 0.3), 1)
         elif age < ON_TIME:
             f = (age - 0.5) / (ON_TIME - 0.5)
             self._open(1 - (1 - f) ** 3)
             # Gone at once, not faded: fading to black shows on coloured screens.
-            self._beam(TW, 1 if f < 0.08 else 0)
+            self._beam(self._geo.tw, 1 if f < 0.08 else 0)
         else:
             self._open(1)
             self._beam(0, 0)
@@ -116,10 +117,10 @@ class Power:
         if age < 0.2:
             f = 1 - age / 0.2
             self._open(min(self._gap_start * f * f, 0.99))
-            self._beam(TW, 1)
+            self._beam(self._geo.tw, 1)
         elif age < 0.4:
             self._open(0)
-            self._beam(int(TW - (TW - _DOT) * (age - 0.2) / 0.2), 1)
+            self._beam(int(self._geo.tw - (self._geo.tw - _DOT) * (age - 0.2) / 0.2), 1)
         elif age < OFF_TIME:
             self._open(0)
             self._beam(_DOT, 1 - (age - 0.4) / (OFF_TIME - 0.4))
@@ -138,8 +139,8 @@ class Power:
         fade = (1 - age / DEGAUSS_TIME) ** 2
         swing = 12 * fade
         offsets = self._noise.offsets
-        for i in range(BANDS):
+        for i in range(self._geo.bands):
             offsets[i] += int(swing * math.sin(i * 0.35 + age * 40))
         for i, stripe in enumerate(self._stripes):
             stripe.hidden = fade < 0.3
-            stripe.y = TY + int((age * (190 + 70 * i) + 60 * i) % (TH - 3))
+            stripe.y = self._geo.ty + int((age * (190 + 70 * i) + 60 * i) % (self._geo.th - 3))

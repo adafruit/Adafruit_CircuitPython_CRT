@@ -5,9 +5,14 @@
 ================================================================================
 
 A text terminal with a simulated CRT picture. You write text to it, and it draws
-the text as graphics over DVI, with phosphor glow and persistence, scanlines,
-flicker, the glow line of the scanning beam, and the power on, power off and
-degauss animations.
+the text as graphics on a DVI, SPI or other display.
+
+* :class:`CRT` has it all: phosphor glow and persistence, scanlines, flicker, the
+  glow line of the scanning beam, and the power on, power off and degauss
+  animations. It keeps three copies of the picture in memory.
+* :class:`adafruit_crt.text.TextCRT` draws the same text and colours with
+  scanlines but no glow or fade. It keeps no copy of the picture, so it is fast
+  and fits boards without PSRAM.
 
 * Author(s): Mikey Sklar
 
@@ -16,24 +21,27 @@ Implementation Notes
 
 **Hardware:**
 
-* Adafruit Fruit Jam, or another RP2350 board with DVI out and PSRAM
+* :class:`CRT`: a board with PSRAM, such as the Adafruit Fruit Jam or an ESP32-S3
+* ``TextCRT``: any RP2040, RP2350, ESP32-S2 or ESP32-S3 board with a display
 
 **Software and Dependencies:**
 
 * Adafruit CircuitPython 11 or later: https://circuitpython.org/downloads
 
-The picture is 320x240. Text is 53 columns by 20 rows of 6x12 cells, using the
-built-in ``terminalio`` font.
+The text grid fills the display. With the built-in 6x12 font that is 53 columns by
+20 rows on 320x240.
 """
 
 import gc
+import os
 
 import board
 import displayio
 import supervisor
+import terminalio
 import vectorio
 
-from ._config import COLS, EFFECTS, ROWS, H, W
+from ._config import COLS, EFFECTS, ROWS, Geometry
 from .profiles import LEVELS, PROFILES, find_profile, make_profile
 
 __version__ = "0.0.0+auto.0"
@@ -57,8 +65,13 @@ _ON, _CLOSING, _DARK = 0, 1, 2
 _TIME_WRAP = 3600.0  # seconds; keeps the float clock precise on a long run
 
 
-def make_display():
-    """Start 320x240 DVI on the board's DVI pins and return the display.
+def make_display(width=320, height=240, color_depth=None):
+    """Start DVI on the board's DVI pins and return the display.
+
+    :param int width: 320 or 640 pixels
+    :param int height: 240 or 480 pixels
+    :param int color_depth: bits per pixel; None picks 16 for 320x240 and 8 for
+        640x480. The RP2040 has no colour at 640x480 and gets 2 bits, four greys.
 
     Call it before anything else allocates memory: the framebuffer needs
     internal SRAM. On a board without DVI it returns ``board.DISPLAY``.
@@ -81,7 +94,12 @@ def make_display():
         board.DISPLAY.auto_refresh = False
         return board.DISPLAY
     displayio.release_displays()
-    framebuffer = picodvi.Framebuffer(W, H, color_depth=16, **pins)
+    if color_depth is None:
+        if width <= 400:
+            color_depth = 16
+        else:
+            color_depth = 2 if "rp2040" in os.uname().machine else 8
+    framebuffer = picodvi.Framebuffer(width, height, color_depth=color_depth, **pins)
     display = FramebufferDisplay(framebuffer, auto_refresh=False)
     supervisor.runtime.display = display  # keeps errors visible after code.py ends
     return display
@@ -90,12 +108,17 @@ def make_display():
 class CRT:
     """A CRT terminal on a display.
 
-    :param display: a 320x240 display; None starts DVI with :func:`make_display`
+    :param display: the display, with ``auto_refresh`` off; None uses :func:`make_display`
     :param profile: the look, a profile dict or the name of a built-in one
     :param dict effects: switch effects off for speed, for example ``{"bloom": False}``.
         Keys: bloom, burnin, scanlines, flicker, glowline, noise, jitter, hsync,
-        glass, vignette.
+        glass, vignette. ``glass`` needs a 320x240 picture.
     :param bool power: True runs the power-on animation, False starts dark
+    :param font: a fixed-width font, for example one from ``adafruit_bitmap_font``.
+        None uses ``terminalio.FONT``.
+    :param int cols: characters in a row; None fits as many as the display holds
+    :param int rows: rows of text; None fits as many as the display holds
+    :param int scale: how many display pixels wide and high to draw each dot
 
     Write text with :meth:`write`, and call :meth:`update` as often as you can:
     it moves the beam, fades the phosphor and draws the frame. Nothing reaches
@@ -111,15 +134,29 @@ class CRT:
             screen.update()
     """
 
-    def __init__(self, display=None, profile=None, effects=None, power=True):  # noqa: PLR0913
+    def __init__(  # noqa: PLR0913, PLR0917
+        self,
+        display=None,
+        profile=None,
+        effects=None,
+        power=True,
+        font=None,
+        cols=None,
+        rows=None,
+        scale=1,
+    ):
         if display is None:
             display = make_display()
+        font = font or terminalio.FONT
+        geometry = Geometry(display, font, cols, rows, scale)
         self._effects = dict(EFFECTS)
         if effects:
             for key, value in effects.items():
                 if key not in EFFECTS:
                     raise ValueError("unknown effect: " + key)
                 self._effects[key] = bool(value)
+        if self._effects["glass"] and (geometry.w, geometry.h) != (320, 240):
+            raise ValueError("glass needs a 320x240 picture")
         # Imported here, after make_display(), so DVI gets its internal SRAM first.
         from ._glass import Glass  # noqa: PLC0415
         from ._noise import Noise  # noqa: PLC0415
@@ -130,18 +167,22 @@ class CRT:
 
         self.display = display
         """The display the CRT draws on."""
-        self._phosphor = Phosphor(self._effects)
-        self.terminal = Terminal(self._phosphor)
+        self._phosphor = Phosphor(geometry, self._effects)
+        self.terminal = Terminal(self._phosphor, geometry, font)
         """The :class:`~adafruit_crt.terminal.Terminal` holding the text."""
-        self._scan = Scan(self._phosphor, self._effects)
-        self._noise = Noise()
+        self._scan = Scan(geometry, self._phosphor, self._effects)
+        self._noise = Noise(geometry)
         self._glass = Glass() if self._effects["glass"] else None
 
         # Shows wherever the picture does not reach.
         self._backdrop = displayio.Palette(1)
-        root = displayio.Group()
-        self._power = Power(self._noise)
-        root.append(vectorio.Rectangle(pixel_shader=self._backdrop, width=W, height=H, x=0, y=0))
+        root = displayio.Group(scale=scale)
+        self._power = Power(geometry, self._noise)
+        root.append(
+            vectorio.Rectangle(
+                pixel_shader=self._backdrop, width=geometry.w, height=geometry.h, x=0, y=0
+            )
+        )
         root.append(self._scan.group)
         root.append(self._noise.group)
         root.append(self._power.group)
