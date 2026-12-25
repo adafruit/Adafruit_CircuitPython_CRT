@@ -41,6 +41,11 @@ monitor looks:
   and no fading. It keeps no copy of the picture, so it is much faster and also
   runs on an RP2040.
 
+.. image:: https://github.com/user-attachments/assets/0e9db667-33d2-4357-9225-84369c98c4b8
+    :alt: TextCRT on a Fruit Jam TouchDeck, switching through the seven monitor looks
+
+``TextCRT`` on a Fruit Jam TouchDeck, over SPI. The taps are simulated.
+
 The text fills the display: 53 columns by 20 rows on 320x240 with the built-in font.
 
 
