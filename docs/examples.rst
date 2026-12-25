@@ -36,6 +36,16 @@ needs ``adafruit_ili9341``.
     :caption: examples/crt_text_spi.py
     :linenos:
 
+Fruit Jam TouchDeck
+-------------------
+
+``TextCRT`` on the TouchDeck screen. Tap it for the next monitor. It also needs
+``adafruit_ili9341`` and ``adafruit_tsc2007``.
+
+.. literalinclude:: ../examples/crt_text_touchdeck.py
+    :caption: examples/crt_text_touchdeck.py
+    :linenos:
+
 Profiles
 --------
 
