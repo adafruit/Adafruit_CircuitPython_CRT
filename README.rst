@@ -21,32 +21,28 @@ Introduction
     :target: https://github.com/astral-sh/ruff
     :alt: Code Style: Ruff
 
-A text terminal with a simulated CRT picture. You write text to it, and it draws
-the text as graphics on a DVI, SPI or built-in display, with phosphor glow and
-persistence, scanlines, flicker, the glow line of the scanning beam, and the
-power on, power off and degauss animations. Seven monitors are built in, from a
-white DEC VT100 to a long-persistence green ADM-3A, and ``make_profile`` makes
-more.
-
-.. image:: https://raw.githubusercontent.com/mikeysklar/fj-crt-fuzzy-feel/main/media/demo.gif
-    :alt: Fruit Jam showing a 486 booting Linux, IRIX, rogue, Solaris and MS-DOS on a CRT look
-
-There are two terminals. They take the same text, escape sequences, fonts and
-monitor looks:
-
-* ``CRT`` has every effect. It keeps three copies of the picture in memory, about
-  230 KB at 320x240, so it needs a board with PSRAM. It runs at 2 to 9 frames a
-  second on the Fruit Jam.
-* ``TextCRT`` has the colours, scanlines and glow line, but no glow around the text
-  and no fading. It keeps no copy of the picture, so it is much faster and also
-  runs on an RP2040.
+A text terminal for CircuitPython that looks like an old CRT monitor. Write text
+and escape sequences to it, and it draws them on a DVI, SPI or built-in display.
 
 .. image:: https://github.com/user-attachments/assets/0e9db667-33d2-4357-9225-84369c98c4b8
     :alt: TextCRT on a Fruit Jam TouchDeck, switching through the seven monitor looks
 
-``TextCRT`` on a Fruit Jam TouchDeck, over SPI. The taps are simulated.
+``TextCRT`` on a Fruit Jam TouchDeck, with simulated taps.
 
-The text fills the display: 53 columns by 20 rows on 320x240 with the built-in font.
+* ``TextCRT``: fast text without picture buffers
+* ``CRT``: phosphor glow, fading, flicker and power animations
+* Both have scanlines and a moving glow line
+* Seven monitors built in, from VT100 to ADM-3A
+* Make your own monitor with ``make_profile``
+* Any fixed-width bitmap font, grid or dot size
+* 53x20 text on 320x240, 80x24 on 640x480
+* ``TextCRT`` runs on RP2040, without PSRAM
+* ``CRT`` needs PSRAM, about 230 KB at 320x240
+
+.. image:: https://raw.githubusercontent.com/mikeysklar/fj-crt-fuzzy-feel/main/media/demo.gif
+    :alt: Fruit Jam showing a 486 booting Linux, IRIX, rogue, Solaris and MS-DOS on a CRT look
+
+``CRT`` on a Fruit Jam, over DVI.
 
 
 Dependencies
