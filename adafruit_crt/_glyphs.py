@@ -25,7 +25,8 @@ class GlyphSheet:
         box = font.get_bounding_box()
         self.cell_w, self.cell_h = box[:2]
         self._left, self._descent = box[2:] if len(box) > 2 else (0, 0)
-        self.bitmap = displayio.Bitmap(SLOTS * self.cell_w, self.cell_h, depth)
+        # One glyph above the other keeps each one's pixels together, which PSRAM reads faster.
+        self.bitmap = displayio.Bitmap(self.cell_w, SLOTS * self.cell_h, depth)
         self._slots = {32: 0}  # character and attribute -> slot
         self._keys = [32]  # slot -> character and attribute
         self._free = []
@@ -66,12 +67,12 @@ class GlyphSheet:
 
     def _draw(self, slot, code, attr):
         width, height, bitmap = self.cell_w, self.cell_h, self.bitmap
-        left = slot * width
+        first = slot * height
         even, odd = self._inks[attr]
         for y in range(height):
             paper = (odd if y & 1 else even)[1]
-            for x in range(left, left + width):
-                bitmap[x, y] = paper
+            for x in range(width):
+                bitmap[x, first + y] = paper
         if code == 32:
             return
         glyph = self._font.get_glyph(code) or self._font.get_glyph(63)
@@ -88,4 +89,4 @@ class GlyphSheet:
             ink = (odd if (top + y) & 1 else even)[0]
             for x in range(max(0, -indent), min(glyph.width, width - indent)):
                 if source[source_x + x, source_y + y]:
-                    bitmap[left + indent + x, top + y] = ink
+                    bitmap[indent + x, first + top + y] = ink

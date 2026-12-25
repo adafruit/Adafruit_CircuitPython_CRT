@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: MIT
 """The fast terminal on an external ILI9341 SPI display. Change the pins to match your wiring."""
 
+import adafruit_ili9341
 import board
 import displayio
 from fourwire import FourWire
 
-import adafruit_ili9341
 from adafruit_crt.text import TextCRT
 
 displayio.release_displays()

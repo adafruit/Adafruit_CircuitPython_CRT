@@ -115,16 +115,16 @@ class Terminal(Grid):
             if col == cursor:
                 slot = self._cursor_slot(slot)
             if slot:
-                left = slot * width
+                first = slot * height
                 bitmaptools.blit(
                     text,
                     sheet.bitmap,
                     col * width,
                     top,
-                    x1=left,
-                    y1=0,
-                    x2=left + width,
-                    y2=height,
+                    x1=0,
+                    y1=first,
+                    x2=width,
+                    y2=first + height,
                 )
         self._phosphor.bake_row(row, self._bloom)  # blank rows still catch glow from beside them
         self._phosphor.rule_row(row)

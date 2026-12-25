@@ -15,7 +15,7 @@ import vectorio
 
 from . import _MAX_STEP, _TICKS_MASK, _TIME_WRAP, make_display
 from ._config import Geometry
-from ._glyphs import GlyphSheet
+from ._glyphs import INVERSE, NORMAL, GlyphSheet
 from ._grid import Grid
 from .profiles import PROFILES, find_profile, ramp
 
@@ -82,13 +82,18 @@ class TextCRT(Grid):
                 self._effects[key] = bool(value)
         font = font or terminalio.FONT
         geo = Geometry(display, font, cols, rows, scale)
-        super().__init__(geo.cols, geo.rows, GlyphSheet(font, 16, _INKS))
+        # Six colours fit in 4 bits, but displayio draws 8-bit pixels twice as fast.
+        super().__init__(geo.cols, geo.rows, GlyphSheet(font, 256, _INKS))
+        # A new glyph changes the sheet, which repaints the whole screen, so draw the
+        # common ones now: ASCII, plain and as it looks under the cursor.
+        for code in range(33, 127):
+            self._sheet.slot(code, NORMAL)
+            self._sheet.slot(code, INVERSE)
         self.display = display
         """The display the text is drawn on."""
 
         # Normal, then two brighter ones for the glow line.
         self._palettes = [displayio.Palette(6) for _ in range(3)]
-        self._row_height = geo.cell_h
         self.group = displayio.Group(scale=scale)
         """The displayio Group with the whole picture, shown on :attr:`display`."""
         self.group.append(
@@ -96,7 +101,7 @@ class TextCRT(Grid):
         )
         text = displayio.Group(x=geo.tx, y=geo.ty)
         self.group.append(text)
-        # One TileGrid for each row, so scrolling only has to move them.
+        # One TileGrid for each row, so the glow line can brighten a row by itself.
         self._lines = []
         for row in range(geo.rows):
             line = displayio.TileGrid(
@@ -150,13 +155,10 @@ class TextCRT(Grid):
 
     def _flush(self):
         if self._scrolls:
-            for _ in range(self._scrolls % self.rows):
-                for rows in (self._lines, self._shown):
-                    rows.append(rows.pop(0))
+            # The rows stay put and get new tiles. Moving them would repaint each one twice.
             self._scrolls = 0
-            for row, line in enumerate(self._lines):
-                line.y = row * self._row_height
-                line.pixel_shader = self._palettes[self._levels[row]]
+            for row in range(self.rows):
+                self._dirty[row] = 1
         x, y = self._place_cursor()
         for row in range(self.rows):
             if not self._dirty[row]:

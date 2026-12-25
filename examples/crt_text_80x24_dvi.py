@@ -11,7 +11,5 @@ screen = TextCRT(display, profile="DEC VT100", cols=80, rows=24)
 count = 0
 while True:
     count += 1
-    screen.write(
-        f"{count:5}  \x1b[1mbright\x1b[0m \x1b[7minverse\x1b[0m plain text, 80 columns\r\n"
-    )
+    screen.write(f"{count:5}  \x1b[1mbright\x1b[0m \x1b[7minverse\x1b[0m 80 columns\r\n")
     screen.update()
