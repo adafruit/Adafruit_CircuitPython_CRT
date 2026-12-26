@@ -5,7 +5,7 @@
 import bitmaptools
 import displayio
 
-from ._config import BAND, BANDS, TH, H, W
+W, H = 320, 240  # the bezel is drawn for this size only
 
 # Palette slots. Four-sided parts use slot + 0 top, 1 left, 2 right, 3 bottom.
 CLEAR = 0

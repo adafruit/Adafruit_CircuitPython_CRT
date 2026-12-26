@@ -21,18 +21,28 @@ Introduction
     :target: https://github.com/astral-sh/ruff
     :alt: Code Style: Ruff
 
-A text terminal with a simulated CRT picture. You write text to it, and it draws
-the text as graphics over DVI, with phosphor glow and persistence, scanlines,
-flicker, the glow line of the scanning beam, and the power on, power off and
-degauss animations. Seven monitors are built in, from a white DEC VT100 to a
-long-persistence green ADM-3A, and ``make_profile`` makes more.
+A text terminal for CircuitPython that looks like an old CRT monitor. Write text
+and escape sequences to it, and it draws them on a DVI, SPI or built-in display.
+
+.. image:: https://github.com/user-attachments/assets/0e9db667-33d2-4357-9225-84369c98c4b8
+    :alt: TextCRT on a Fruit Jam TouchDeck, switching through the seven monitor looks
+
+``TextCRT`` on a Fruit Jam TouchDeck, with simulated taps.
+
+* ``TextCRT``: fast text without picture buffers
+* ``CRT``: phosphor glow, fading, flicker and power animations
+* Both have scanlines and a moving glow line
+* Seven monitors built in, from VT100 to ADM-3A
+* Make your own monitor with ``make_profile``
+* Any fixed-width bitmap font, grid or dot size
+* 53x20 text on 320x240, 80x24 on 640x480
+* ``TextCRT`` runs on RP2040, without PSRAM
+* ``CRT`` needs PSRAM, about 230 KB at 320x240
 
 .. image:: https://raw.githubusercontent.com/mikeysklar/fj-crt-fuzzy-feel/main/media/demo.gif
     :alt: Fruit Jam showing a 486 booting Linux, IRIX, rogue, Solaris and MS-DOS on a CRT look
 
-The picture is 320x240 with 53 columns by 20 rows of text. It runs at 4 to 10
-frames a second on the Fruit Jam, which is about right for text arriving at
-serial line speeds.
+``CRT`` on a Fruit Jam, over DVI.
 
 
 Dependencies
@@ -40,9 +50,9 @@ Dependencies
 This library depends on:
 
 * `Adafruit CircuitPython <https://github.com/adafruit/circuitpython>`_ 11 or later
-* An RP2350 board with DVI out and PSRAM, such as the Adafruit Fruit Jam
+* An RP2040, RP2350, ESP32-S2 or ESP32-S3 board with a display. ``CRT`` also needs PSRAM.
 
-It needs ``picodvi``, ``bitmaptools`` and ``displayio``, so it does not run
+It needs ``displayio``, and ``bitmaptools`` for ``CRT``, so it does not run
 under Blinka on a computer.
 
 `Purchase a Fruit Jam from the Adafruit shop <https://www.adafruit.com/product/6200>`_
@@ -91,6 +101,33 @@ Usage Example
 ``CRT()`` starts DVI itself, so create it before anything else allocates
 memory. Call ``update()`` as often as you can: text written with ``write()``
 only reaches the screen there, a few rows a frame.
+
+Fast text, without the picture buffers:
+
+.. code-block:: python
+
+    from adafruit_crt.text import TextCRT
+
+    screen = TextCRT(profile="TeleVideo 925")
+
+Without a display, both use DVI if the board has it, or else ``board.DISPLAY``. For
+an external display, create it with ``auto_refresh=False`` and pass it in:
+``TextCRT(display)``.
+
+Size and font:
+
+.. code-block:: python
+
+    from adafruit_bitmap_font import bitmap_font
+
+    # 80x24 on 640x480 DVI
+    screen = TextCRT(adafruit_crt.make_display(640, 480), cols=80, rows=24)
+
+    # Any fixed-width font, for other character sets or more text
+    screen = TextCRT(display, font=bitmap_font.load_font("/6x10.pcf"))
+
+    # Double-size dots
+    screen = TextCRT(display, scale=2)
 
 ``examples/crt_1993`` is the full demo: a 486 booting Slackware Linux and
 MS-DOS, and serial terminals running mail, vi, rogue, IRIX and Solaris.
