@@ -213,3 +213,15 @@ For convenience, :func:`~adafruit_crt.profiles.make_profile`,
 :func:`~adafruit_crt.profiles.find_profile`, :data:`~adafruit_crt.profiles.LEVELS`
 and :data:`~adafruit_crt.profiles.PROFILES` can also be imported straight from
 ``adafruit_crt``.
+
+
+Modules
+=======
+
+.. automodule:: adafruit_crt
+
+.. automodule:: adafruit_crt.text
+
+.. automodule:: adafruit_crt.terminal
+
+.. automodule:: adafruit_crt.profiles
